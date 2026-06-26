@@ -17,10 +17,10 @@ _every account, one quilt._
 one line in a README, live from the CDN, re-stitched as the accounts contribute:
 
 ```md
-[![my contributions](https://quilt.jass.gg/u/jassuwu,torvalds.svg)](https://quilt.jass.gg/?u=jassuwu,torvalds)
+[![my contributions](https://quilt.jass.gg/u/jassuwu,torvalds.svg)](https://quilt.jass.gg/u/jassuwu,torvalds)
 ```
 
-[![contribution quilt for jassuwu + torvalds](https://quilt.jass.gg/u/jassuwu,torvalds.svg)](https://quilt.jass.gg/?u=jassuwu,torvalds)
+[![contribution quilt for jassuwu + torvalds](https://quilt.jass.gg/u/jassuwu,torvalds.svg)](https://quilt.jass.gg/u/jassuwu,torvalds)
 
 style it with `?theme=dracula` (or nord, tokyonight, gruvbox, catppuccin, solarized,
 mono, stitch), `?theme=light`, a custom `?color`/`?bg` ramp, `?y=2024` for a year.

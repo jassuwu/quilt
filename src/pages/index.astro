@@ -127,13 +127,14 @@ import Layout from "../layouts/Layout.astro";
         <div class="flex flex-wrap items-stretch gap-2">
           <select
             id="quilt-fmt"
-            aria-label="embed format"
+            aria-label="embed or link format"
             class="cursor-pointer rounded-lg border border-seam bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
           >
             <option value="md">markdown</option>
             <option value="html">html</option>
             <option value="auto">auto light/dark</option>
-            <option value="url">url</option>
+            <option value="permalink">permalink</option>
+            <option value="url">svg url</option>
           </select>
           <code
             id="quilt-embed-code"
