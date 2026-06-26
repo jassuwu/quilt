@@ -96,26 +96,17 @@ const splitRest = perAccount.length - splitShown.length;
 
 const n = (v: number) => v.toLocaleString("en-US");
 
-// --- the URLs the page hands out ---
-// preserve only the meaningful knobs, in a stable order, for every link.
+// re-open this exact quilt in the editor — carry the look (in a stable order)
+// so a remix continues from what's displayed, not a reset. The page is
+// otherwise view-only: the address bar is the share link, and copy/embed/png
+// live in the tool.
 const knobs = new URLSearchParams();
 for (const k of ["theme", "color", "bg", "y"]) {
   const v = Astro.url.searchParams.get(k);
   if (v) knobs.set(k, v);
 }
 const qs = knobs.toString();
-const suffix = qs ? `?${qs}` : "";
-const origin = (Astro.site ?? Astro.url).origin;
-const path = accounts.join(",");
-const pageUrl = `${origin}/u/${path}${suffix}`; // this page (the permalink)
-const svgUrl = `${origin}/u/${path}.svg${suffix}`; // absolute, for the embed snippet
-const svgPath = `/u/${path}.svg${suffix}`; // same-origin, for the png download
-// re-open this exact quilt in the editor — carry the look so a remix continues
-// from what's displayed, not a reset.
-const editUrl = `/?u=${path}${qs ? `&${qs}` : ""}`;
-const alt = `contribution quilt for ${accounts.join(" + ")}`;
-const embedMd = `[![${alt}](${svgUrl})](${pageUrl})`;
-const pngName = `quilt-${accounts.join("-")}.png`;
+const editUrl = `/?u=${accounts.join(",")}${qs ? `&${qs}` : ""}`;
 
 // --- meta (per-combo OG png is a deferred fast-follow; default card for now) ---
 const accountsLabel = accounts.join(" + ");
@@ -163,12 +154,7 @@ Astro.response.headers.set(
   <main
     class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-10 px-5 py-12 sm:py-16"
   >
-    <header class="flex items-baseline justify-between gap-4">
-      <a
-        href="/"
-        class="font-display text-3xl font-bold tracking-tight text-text"
-        >quilt<span class="text-stitch">.</span></a
-      >
+    <header class="flex justify-end">
       <a
         href={editUrl}
         class="text-sm text-stitch underline-offset-2 hover:underline"
@@ -256,37 +242,6 @@ Astro.response.headers.set(
               couldn't load {failedAccounts.join(", ")} — showing the rest.
             </p>
           )}
-
-          <div
-            id="quilt-actions"
-            class="flex flex-wrap items-center gap-2 border-t border-dashed border-seam pt-6"
-            data-page-url={pageUrl}
-            data-svg-path={svgPath}
-            data-embed={embedMd}
-            data-png-name={pngName}
-          >
-            <button
-              id="copy-link"
-              type="button"
-              class="rounded-lg bg-accent px-4 py-2 font-medium text-bg transition hover:brightness-110"
-            >
-              copy link
-            </button>
-            <button
-              id="copy-embed"
-              type="button"
-              class="rounded-lg border border-seam bg-surface px-4 py-2 text-text transition hover:border-accent"
-            >
-              copy embed
-            </button>
-            <button
-              id="download-png"
-              type="button"
-              class="rounded-lg border border-seam bg-surface px-4 py-2 text-text transition hover:border-accent"
-            >
-              download png
-            </button>
-          </div>
         </section>
       ) : (
         <section class="flex flex-col gap-4">
@@ -326,6 +281,4 @@ Astro.response.headers.set(
       </p>
     </footer>
   </main>
-
-  {ok && <script>import "../../scripts/share.ts";</script>}
 </Layout>
