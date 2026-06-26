@@ -21,14 +21,16 @@ representations**, selected by extension:
 
 - `/u/{accounts}` → a server-rendered **share page** (HTML): one quilt rendered once (the
   responsive, background-less variant), framed on the look's background, with the merged
-  numbers (total · longest streak · active days), a per-account split, and copy-link /
-  copy-embed / download-png actions. This is now the canonical permalink.
+  numbers (total · longest streak · active days) and a per-account split. View-only and
+  fully static — the address bar is the share link; copy/embed/PNG live in the tool, one
+  quiet "open in quilt →" away. This is now the canonical permalink.
 - `/u/{accounts}.svg` → unchanged: the fixed-size embed card for READMEs.
 
 The look/year params are read by one shared parser (`src/lib/quiltRequest.ts`) so a given
 URL means the same card whichever route renders it. The page reuses the same merge +
-`src/lib/svg.ts` renderer — no second quilt. "Copy link" and the embed snippet's wrapping
-link now emit the `/u/` permalink, not `/?u=`.
+`src/lib/svg.ts` renderer — no second quilt. The tool's "copy link" and the embed snippet's
+wrapping link emit the `/u/` permalink, not `/?u=`; the tool's format dropdown gained a
+`permalink` option (and `url` → `svg url`).
 
 ## Consequences
 

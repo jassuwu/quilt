@@ -34,7 +34,7 @@ quilt/
 - **P6 — Demo.** Remotion hero + social compositions; poster for the README. ✅
 - **P7 — Docs + CI.** CONTEXT / SOURCES / ADRs / README; CI gate. ✅
 - **P8 — Embeds.** Vercel adapter + `/u/[users].svg` (theme + year); responsive no-scroll graph + GitHub-style year selector. ✅
-- **P9 — Share page.** `/u/[users]` becomes the canonical HTML permalink (one quilt + merged numbers + per-account split + share actions); shared look-parsing; copy-link/embed now emit it. See [ADR-0006](docs/adr/0006-share-page-for-account-combos.md). ✅
+- **P9 — Share page.** `/u/[users]` becomes the canonical, view-only HTML permalink (one quilt + merged numbers + per-account split); shared look-parsing; the tool's copy-link/embed/permalink emit it. See [ADR-0006](docs/adr/0006-share-page-for-account-combos.md). ✅
 
 ## Deferred to v2
 
