@@ -144,7 +144,11 @@ export function renderQuiltSvg(
       const x = LEFT + colOf(d) * STEP;
       const y = TOP + d.getUTCDay() * STEP;
       const noun = day.count === 1 ? "contribution" : "contributions";
-      return `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="2" ry="2" fill="${levels[day.level]}"><title>${day.count} ${noun} on ${day.date}</title></rect>`;
+      // count/date come straight from the upstream API; escape them — this SVG
+      // is now also inlined into an HTML document by the share page, where an
+      // inline <script> in a malformed value would execute.
+      const tip = escapeXml(`${day.count} ${noun} on ${day.date}`);
+      return `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="2" ry="2" fill="${levels[day.level]}"><title>${tip}</title></rect>`;
     })
     .join("");
 
@@ -173,7 +177,9 @@ export function renderQuiltSvg(
     )
     .join("");
 
-  const label = `merged contribution quilt for ${quilt.usernames.join(", ")}`;
+  const label = escapeXml(
+    `merged contribution quilt for ${quilt.usernames.join(", ")}`,
+  );
   const inner = `${months.join("")}${weekdays}${cells}`;
 
   if (embed) {

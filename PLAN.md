@@ -34,9 +34,10 @@ quilt/
 - **P6 — Demo.** Remotion hero + social compositions; poster for the README. ✅
 - **P7 — Docs + CI.** CONTEXT / SOURCES / ADRs / README; CI gate. ✅
 - **P8 — Embeds.** Vercel adapter + `/u/[users].svg` (theme + year); responsive no-scroll graph + GitHub-style year selector. ✅
+- **P9 — Share page.** `/u/[users]` becomes the canonical HTML permalink (one quilt + merged numbers + per-account split + share actions); shared look-parsing; copy-link/embed now emit it. See [ADR-0006](docs/adr/0006-share-page-for-account-combos.md). ✅
 
 ## Deferred to v2
 
-- Per-combo OG cards (can now reuse the `/u/[users].svg` route).
+- Per-combo OG cards / `/u/[users].png` (reuse the renderer + resvg; becomes the share page's `og:image`).
 - Site-wide light theme toggle (embeds already support `?theme=light`).
 - Interactive iframe + PNG embed variants; richer streak math.

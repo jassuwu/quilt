@@ -2,12 +2,14 @@ import type { APIRoute } from "astro";
 import {
   ContributionsError,
   fetchContributions,
-  isValidUsername,
 } from "../../lib/contributions";
-import { PRESETS } from "../../lib/levels";
 import { mergeContributions } from "../../lib/merge";
-import { MAX_ACCOUNTS } from "../../lib/parse";
-import { isHexColor, placeholderSvg, renderQuiltSvg } from "../../lib/svg";
+import {
+  parseAccounts,
+  parseQuiltLook,
+  parseYearParam,
+} from "../../lib/quiltRequest";
+import { placeholderSvg, renderQuiltSvg } from "../../lib/svg";
 import type { AccountContributions } from "../../lib/types";
 
 export const prerender = false;
@@ -32,24 +34,11 @@ function svg(body: string, status: number, cacheControl: string): Response {
  * works in github readmes (`![](url)`) and any site (`<img src>`).
  */
 export const GET: APIRoute = async ({ params, url }) => {
-  // ?theme= names a preset look (dracula, nord, …) or the plain light theme;
-  // explicit ?color/?bg params override the preset's parts.
-  const themeParam = url.searchParams.get("theme") ?? "";
-  const preset = Object.hasOwn(PRESETS, themeParam)
-    ? PRESETS[themeParam]
-    : undefined;
-  const theme = preset?.theme ?? (themeParam === "light" ? "light" : "dark");
-  const bgParam = url.searchParams.get("bg");
-  const colorParam = url.searchParams.get("color");
-  const bg = bgParam && isHexColor(bgParam) ? bgParam : preset?.bg;
-  const color =
-    colorParam && isHexColor(colorParam) ? colorParam : preset?.color;
-  const usernames = (params.users ?? "")
-    .split(",")
-    .map((u) => u.trim())
-    .filter(Boolean)
-    .slice(0, MAX_ACCOUNTS)
-    .filter(isValidUsername);
+  // the look (theme/preset/color/bg) and accounts resolve through the same
+  // shared parser the share page uses — so a given URL means the same card
+  // whether it's served as an <img> or framed in the page.
+  const { theme, bg, color } = parseQuiltLook(url.searchParams);
+  const usernames = parseAccounts(params.users);
 
   // Error cards are served with 200: GitHub's camo proxy renders non-2xx
   // responses as a broken-image glyph, so the friendly card would never show
@@ -65,8 +54,7 @@ export const GET: APIRoute = async ({ params, url }) => {
     );
   }
 
-  const y = url.searchParams.get("y");
-  const year = y && /^\d{4}$/.test(y) ? Number(y) : "last";
+  const year = parseYearParam(url.searchParams.get("y"));
 
   // camo gives an origin only a few seconds before it shows a broken image,
   // so one retry and a hard deadline beat the default patient backoff here.

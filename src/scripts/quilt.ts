@@ -7,7 +7,7 @@ import { isHexColor, placeholderSvg, renderQuiltSvg } from "../lib/svg";
 import type { AccountContributions, Quilt } from "../lib/types";
 
 type Year = number | "last";
-type EmbedFmt = "md" | "html" | "auto" | "url";
+type EmbedFmt = "md" | "html" | "auto" | "permalink" | "url";
 
 /**
  * The look of the one artifact on the page. The card, the snippet, the
@@ -267,13 +267,20 @@ function lightEmbedUrl(): string {
   return `${EMBED_ORIGIN}/u/${activeUsernames.join(",")}.svg?${q.join("&")}`;
 }
 
+/** The clean share-page permalink — same look as the embed, minus the `.svg`. */
+function pageUrl(): string {
+  const q = [...lookParams()];
+  if (activeYear !== "last") q.push(`y=${activeYear}`);
+  const base = `${EMBED_ORIGIN}/u/${activeUsernames.join(",")}`;
+  return q.length ? `${base}?${q.join("&")}` : base;
+}
+
 function embedSnippet(): string {
   const url = embedUrl();
   // camo strips links inside the SVG, so this outer link is the only
-  // clickable path from a README back to the quilt it shows.
-  const page = `${EMBED_ORIGIN}/?u=${activeUsernames.join(",")}${
-    activeYear !== "last" ? `&y=${activeYear}` : ""
-  }`;
+  // clickable path from a README back to the quilt — point it at the share
+  // page (the permalink), not the query-string editor.
+  const page = pageUrl();
   const alt = `contribution quilt for ${activeUsernames.join(" + ")}`;
   if (embedFmt === "md") return `[![${alt}](${url})](${page})`;
   if (embedFmt === "html")
@@ -283,6 +290,8 @@ function embedSnippet(): string {
     // card in light — a dark slab on a light README is how embeds get deleted.
     return `<a href="${page}"><picture><source media="(prefers-color-scheme: dark)" srcset="${url}" /><source media="(prefers-color-scheme: light)" srcset="${lightEmbedUrl()}" /><img src="${url}" alt="${alt}" /></picture></a>`;
   }
+  // the share-page permalink (the clean link) vs. the raw svg url
+  if (embedFmt === "permalink") return page;
   return url;
 }
 
@@ -556,12 +565,14 @@ downloadBtn?.addEventListener("click", () => {
 shareBtn?.addEventListener("click", () => {
   if (!shareBtn) return;
   track("copy link");
-  // the address bar already holds the shareable ?u= state — surface it
+  // hand over the clean /u/ permalink (the share page), not this editor URL —
+  // it reproduces the same look and opens as a real page, not a tiny svg.
+  const link = pageUrl();
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-    void navigator.share({ url: location.href }).catch(() => {});
+    void navigator.share({ url: link }).catch(() => {});
     return;
   }
-  copyWithFeedback(shareBtn, location.href, "copy link");
+  copyWithFeedback(shareBtn, link, "copy link");
 });
 
 populateYearSelect();

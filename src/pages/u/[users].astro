@@ -1,0 +1,331 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+  ContributionsError,
+  fetchContributions,
+} from "../../lib/contributions";
+import { PALETTES } from "../../lib/levels";
+import { mergeContributions } from "../../lib/merge";
+import {
+  parseAccounts,
+  parseQuiltLook,
+  parseYearParam,
+} from "../../lib/quiltRequest";
+import { renderQuiltSvg } from "../../lib/svg";
+import type { AccountContributions } from "../../lib/types";
+
+export const prerender = false;
+
+/**
+ * The share page for a combination of accounts — the canonical, human-facing
+ * permalink. `/u/jassuwu,torvalds` lands here; `/u/jassuwu,torvalds.svg` still
+ * serves the bare embed image. One quilt, rendered once (the responsive,
+ * background-less variant), framed on the themed canvas with the merged numbers
+ * below it — so a person who visits, or who strips `.svg` from an embed, gets a
+ * real page instead of a tiny image in the corner or the query-string editor.
+ */
+// `.svg` is the embed route; any other suffix (.png/.json/…) lands here with
+// the dot baked into the segment. Usernames never contain dots, so a trailing
+// extension is junk — strip it and send them to the clean permalink rather than
+// silently parsing it off the last account.
+const rawUsers = Astro.params.users ?? "";
+const ext = rawUsers.match(/\.[a-z0-9]+$/i);
+if (ext) {
+  return Astro.redirect(
+    `/u/${rawUsers.slice(0, -ext[0].length)}${Astro.url.search}`,
+    302,
+  );
+}
+
+const accounts = parseAccounts(rawUsers);
+// nothing to render — send curious/typo'd URLs to the tool, not a dead page.
+if (!accounts.length) return Astro.redirect("/", 302);
+
+const look = parseQuiltLook(Astro.url.searchParams);
+const year = parseYearParam(Astro.url.searchParams.get("y"));
+
+// a human navigation can be more patient than the camo-tuned svg route.
+const settled = await Promise.allSettled(
+  accounts.map((u) =>
+    fetchContributions(u, {
+      year,
+      retries: 2,
+      signal: AbortSignal.timeout(6000),
+    }),
+  ),
+);
+const sources = settled.flatMap((o): AccountContributions[] =>
+  o.status === "fulfilled" ? [o.value] : [],
+);
+const failedAccounts = settled.flatMap((o, i) =>
+  o.status === "rejected" ? [accounts[i]] : [],
+);
+
+const quilt = sources.length ? mergeContributions(sources) : null;
+const card = quilt
+  ? renderQuiltSvg(quilt, {
+      theme: look.theme,
+      bg: look.bg,
+      color: look.color,
+      embed: false,
+    })
+  : "";
+const ok = !!(quilt && card);
+
+// the page background behind the (background-less) grid — the look's bg, so a
+// custom or preset card reads as a card, not a stray SVG on the dark canvas.
+// (?bg= may arrive without a leading #, exactly as the svg renderer hashes it.)
+const rawBg = look.bg ?? PALETTES[look.theme].bg;
+const heroBg = rawBg.startsWith("#") ? rawBg : `#${rawBg}`;
+
+// --- stats (all but the per-account split already live on Quilt) ---
+const activeDays = quilt ? quilt.days.filter((d) => d.count > 0).length : 0;
+const activePct =
+  quilt && quilt.days.length
+    ? Math.round((activeDays / quilt.days.length) * 100)
+    : 0;
+const perAccount = sources
+  .map((s) => ({
+    username: s.username,
+    total: s.days.reduce((sum, d) => sum + d.count, 0),
+  }))
+  .sort((a, b) => b.total - a.total);
+// collapse a long roster so the line stays one calm row.
+const splitShown = perAccount.length > 6 ? perAccount.slice(0, 5) : perAccount;
+const splitRest = perAccount.length - splitShown.length;
+
+const n = (v: number) => v.toLocaleString("en-US");
+
+// --- the URLs the page hands out ---
+// preserve only the meaningful knobs, in a stable order, for every link.
+const knobs = new URLSearchParams();
+for (const k of ["theme", "color", "bg", "y"]) {
+  const v = Astro.url.searchParams.get(k);
+  if (v) knobs.set(k, v);
+}
+const qs = knobs.toString();
+const suffix = qs ? `?${qs}` : "";
+const origin = (Astro.site ?? Astro.url).origin;
+const path = accounts.join(",");
+const pageUrl = `${origin}/u/${path}${suffix}`; // this page (the permalink)
+const svgUrl = `${origin}/u/${path}.svg${suffix}`; // absolute, for the embed snippet
+const svgPath = `/u/${path}.svg${suffix}`; // same-origin, for the png download
+// re-open this exact quilt in the editor — carry the look so a remix continues
+// from what's displayed, not a reset.
+const editUrl = `/?u=${path}${qs ? `&${qs}` : ""}`;
+const alt = `contribution quilt for ${accounts.join(" + ")}`;
+const embedMd = `[![${alt}](${svgUrl})](${pageUrl})`;
+const pngName = `quilt-${accounts.join("-")}.png`;
+
+// --- meta (per-combo OG png is a deferred fast-follow; default card for now) ---
+const accountsLabel = accounts.join(" + ");
+const period = year === "last" ? "the last year" : String(year);
+const title = quilt
+  ? `${accountsLabel} — ${n(quilt.total)} contributions · quilt`
+  : `${accountsLabel} · quilt`;
+const description = quilt
+  ? `${accountsLabel}: ${n(quilt.total)} merged GitHub contributions over ${period} — ${n(quilt.longestStreak)}-day longest streak, ${n(activeDays)} active days.`
+  : `the merged GitHub contribution quilt for ${accountsLabel}.`;
+
+// a quilt for accounts that wouldn't load is a resource that isn't there.
+const reason = settled.find((o) => o.status === "rejected")?.reason;
+const loadError =
+  reason instanceof ContributionsError
+    ? reason.message
+    : "couldn't load those accounts";
+const emptyMessage =
+  sources.length === 0 ? loadError : `no contributions in ${period}`;
+// 404 only for a genuinely-absent quilt: every account a real not-found. A
+// transient upstream blip (timeout / 5xx) keeps the default 200 so the
+// permalink heals on the next visit instead of being cached as gone.
+const allNotFound =
+  sources.length === 0 &&
+  settled.every(
+    (o) =>
+      o.status === "rejected" &&
+      o.reason instanceof ContributionsError &&
+      o.reason.status === 404,
+  );
+if (allNotFound) Astro.response.status = 404;
+
+// CDN-cache a complete page the way the svg route caches a complete card; a
+// partial merge (or an error) keeps a short TTL so the next visit heals it.
+const partial = ok && failedAccounts.length > 0;
+Astro.response.headers.set(
+  "Cache-Control",
+  ok && !partial
+    ? "public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400"
+    : "public, max-age=60",
+);
+---
+
+<Layout title={title} description={description}>
+  <main
+    class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-10 px-5 py-12 sm:py-16"
+  >
+    <header class="flex items-baseline justify-between gap-4">
+      <a
+        href="/"
+        class="font-display text-3xl font-bold tracking-tight text-text"
+        >quilt<span class="text-stitch">.</span></a
+      >
+      <a
+        href={editUrl}
+        class="text-sm text-stitch underline-offset-2 hover:underline"
+        >open in quilt →</a
+      >
+    </header>
+
+    {
+      ok && quilt ? (
+        <section class="flex flex-col gap-7">
+          <div class="flex flex-col gap-2">
+            <p class="text-sm text-muted">
+              merged contribution quilt · {period}
+            </p>
+            <h1 class="font-display text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+              {accounts.map((u, i) => (
+                <>
+                  {i > 0 && <span class="text-muted"> + </span>}
+                  <a
+                    href={`https://github.com/${u}`}
+                    rel="noopener"
+                    class="underline-offset-4 hover:text-stitch hover:underline"
+                  >
+                    {u}
+                  </a>
+                </>
+              ))}
+            </h1>
+          </div>
+
+          <div
+            class="flex justify-center overflow-x-auto rounded-xl border border-seam p-4 sm:p-6"
+            style={`background:${heroBg}`}
+          >
+            <Fragment set:html={card} />
+          </div>
+
+          <dl class="flex flex-wrap gap-x-10 gap-y-4">
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-sm text-muted">contributions</dt>
+              <dd class="nums text-2xl text-text">{n(quilt.total)}</dd>
+            </div>
+            {quilt.longestStreak > 0 && (
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-sm text-muted">longest streak</dt>
+                <dd class="nums text-2xl text-text">
+                  {n(quilt.longestStreak)}{" "}
+                  <span class="text-base text-muted">
+                    {quilt.longestStreak === 1 ? "day" : "days"}
+                  </span>
+                </dd>
+              </div>
+            )}
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-sm text-muted">active days</dt>
+              <dd class="nums text-2xl text-text">
+                {n(activeDays)}{" "}
+                <span class="text-base text-muted">· {activePct}%</span>
+              </dd>
+            </div>
+          </dl>
+
+          {perAccount.length > 1 && (
+            <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+              {splitShown.map((a) => (
+                <span class="whitespace-nowrap">
+                  <a
+                    href={`https://github.com/${a.username}`}
+                    rel="noopener"
+                    class="underline-offset-2 hover:text-stitch hover:underline"
+                  >
+                    {a.username}
+                  </a>{" "}
+                  <span class="nums text-text">{n(a.total)}</span>
+                </span>
+              ))}
+              {splitRest > 0 && (
+                <span class="whitespace-nowrap">+{splitRest} more</span>
+              )}
+            </p>
+          )}
+
+          {failedAccounts.length > 0 && (
+            <p class="text-sm text-stitch">
+              couldn't load {failedAccounts.join(", ")} — showing the rest.
+            </p>
+          )}
+
+          <div
+            id="quilt-actions"
+            class="flex flex-wrap items-center gap-2 border-t border-dashed border-seam pt-6"
+            data-page-url={pageUrl}
+            data-svg-path={svgPath}
+            data-embed={embedMd}
+            data-png-name={pngName}
+          >
+            <button
+              id="copy-link"
+              type="button"
+              class="rounded-lg bg-accent px-4 py-2 font-medium text-bg transition hover:brightness-110"
+            >
+              copy link
+            </button>
+            <button
+              id="copy-embed"
+              type="button"
+              class="rounded-lg border border-seam bg-surface px-4 py-2 text-text transition hover:border-accent"
+            >
+              copy embed
+            </button>
+            <button
+              id="download-png"
+              type="button"
+              class="rounded-lg border border-seam bg-surface px-4 py-2 text-text transition hover:border-accent"
+            >
+              download png
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section class="flex flex-col gap-4">
+          <h1 class="font-display text-2xl font-semibold text-text">
+            {accountsLabel}
+          </h1>
+          <p class="text-muted">{emptyMessage}</p>
+          <a
+            href={editUrl}
+            class="text-stitch underline-offset-2 hover:underline"
+          >
+            open in quilt →
+          </a>
+        </section>
+      )
+    }
+
+    <footer
+      class="mt-auto flex flex-col gap-3 border-t border-dashed border-seam pt-6 text-sm"
+    >
+      <p class="text-muted">
+        merge every GitHub account you have into one quilt of green. <a
+          class="text-stitch underline-offset-2 hover:underline"
+          href="/">make your own →</a
+        >
+      </p>
+      <p class="text-muted">
+        <a
+          class="text-stitch underline-offset-2 hover:underline"
+          href="https://github.com/jassuwu/quilt"
+          rel="noopener">source</a
+        > · data from <a
+          class="text-stitch underline-offset-2 hover:underline"
+          href="https://github.com/grubersjoe/github-contributions-api"
+          rel="noopener">github-contributions-api</a
+        > · not affiliated with GitHub
+      </p>
+    </footer>
+  </main>
+
+  {ok && <script>import "../../scripts/share.ts";</script>}
+</Layout>
