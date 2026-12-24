@@ -23,7 +23,7 @@ const LEVELS = {
   night: 0.24,
   wind: 0.5,
   grass: 0.45,
-  dry: 0.3,
+  dry: 0.19,
 };
 /** Hand widths a second that count as a brisk stroke. */
 const BRISK = 14;
