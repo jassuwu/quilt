@@ -165,10 +165,15 @@ const STAND: [
   [2.2, 5.8, 4.9, 11.8, 60.3, 15.4, 45.3],
 ];
 
+/**
+ * An earlier week is the same picture from further down the bed, as far back as
+ * there's still some year left to look at.
+ */
+const lastSeen = (week: number, weeks: number): number =>
+  Math.max(week + 1, Math.min(weeks, 16));
+
 function today(week: number, { weeks, aspect }: Place): Shot {
-  // An earlier week is the same picture from further down the bed, as far back
-  // as there's still some year left to look at.
-  const end = Math.max(week + 1, Math.min(weeks, 16));
+  const end = lastSeen(week, weeks);
   const last = STAND.length - 1;
   let i = STAND.findIndex(([a]) => a > aspect);
   i = clamp(i < 0 ? last : i, 1, last);
@@ -405,7 +410,7 @@ function between(a: Shot, b: Shot, t: number, keep?: number): Shot {
   };
 }
 
-/** What the bed swings round on its way out of the graph, in weeks back from today. */
+/** What the bed swings round on its way out of the graph, in weeks back from where you'll stand. */
 const PIVOT = [14, 5] as const;
 
 /**
@@ -417,8 +422,9 @@ function liftOff(week: number, place: Place, t: number): Shot {
   const [a, b] = [above(place), today(week, place)];
   const shot = between(a, b, t);
   shot.azimuth = mix(a.azimuth, b.azimuth, t ** 2.2);
+  const end = lastSeen(week, place.weeks);
   const spot: Vec3 = [
-    Math.max(0, place.weeks - mix(...PIVOT, upright(place.aspect))),
+    Math.max(0, end - mix(...PIVOT, upright(place.aspect))),
     0,
     3.5,
   ];
