@@ -405,18 +405,48 @@ function between(a: Shot, b: Shot, t: number, keep?: number): Shot {
   };
 }
 
+/** What the bed swings round on its way out of the graph, in weeks back from today. */
+const PIVOT = [14, 5] as const;
+
+/**
+ * Off a flat graph that's near an edge of the picture the bed would swing out
+ * over it. So it tips up first and turns after that, and one spot in the year
+ * goes from where it was to where it'll be, dipping a little on the way.
+ */
+function liftOff(week: number, place: Place, t: number): Shot {
+  const [a, b] = [above(place), today(week, place)];
+  const shot = between(a, b, t);
+  shot.azimuth = mix(a.azimuth, b.azimuth, t ** 2.2);
+  const spot: Vec3 = [
+    Math.max(0, place.weeks - mix(...PIVOT, upright(place.aspect))),
+    0,
+    3.5,
+  ];
+  const [u, v] = [a, b]
+    .map((s) => project(look(s, place.aspect), spot))
+    .reduce((p, q) => [mix(p[0], q[0], t), mix(p[1], q[1], t), 0]);
+  const dip = 0.12 * Math.sin(Math.PI * t);
+  const at = ground(look(shot, place.aspect), u, v + dip);
+  if (at) {
+    shot.target[0] += spot[0] - at[0];
+    shot.target[2] += spot[2] - at[1];
+  }
+  return shot;
+}
+
 /** Anywhere on the rail: 0 above, 1 standing at `week`, 2 in the grass there. */
 export function shotAt(height: number, week: number, place: Place): Shot {
   const h = clamp(height, 0, 2);
   if (h === 0) return above(place);
   if (h === 1) return today(week, place);
   if (h === 2) return inside(week, place);
+  if (h < 1 && place.flat) return liftOff(week, place, h);
   return h < 1
     ? between(
         above(place),
         today(week, place),
         h,
-        !place.flat && place.aspect < TURNS ? 3.5 : undefined,
+        place.aspect < TURNS ? 3.5 : undefined,
       )
     : between(today(week, place), inside(week, place), h - 1);
 }
@@ -632,6 +662,8 @@ export class Rail {
     week: number;
     t: number;
     seconds: number;
+    /** It's a switch: most of the way there at once, and then it settles. */
+    quick: boolean;
   } | null = null;
   private idle = 9;
 
@@ -687,6 +719,7 @@ export class Rail {
       height: this.height,
       week: this.week,
       t: 0,
+      quick: !!seconds && view !== "above",
       seconds: seconds ?? (far > 0.5 ? TRAVEL * Math.sqrt(far) : 1.6),
     };
   }
@@ -703,7 +736,7 @@ export class Rail {
     if (this.trip) {
       const { trip } = this;
       trip.t = Math.min(1, trip.t + dt / trip.seconds);
-      const k = ease(trip.t);
+      const k = ease(trip.quick ? trip.t ** 0.62 : trip.t);
       this.height = mix(trip.height, this.aimHeight, k);
       this.week = mix(trip.week, this.aimWeek, k);
       if (trip.t >= 1) this.trip = null;

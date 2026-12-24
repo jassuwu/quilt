@@ -15,6 +15,7 @@ import {
   reach,
   shotAt,
   somewhere,
+  SWITCH,
   toward,
   type Place,
   type Vec3,
@@ -239,18 +240,66 @@ test("a lens is sharp at its focus and smears more the further off it", () => {
   expect(blurAt(c, 60)).toBeGreaterThan(blurAt(c, 4));
 });
 
+describe("out of the page's own graph", () => {
+  // Pixels on the stage: a laptop's card, and a phone's, scrolled to today.
+  for (const [name, width, height, card] of [
+    ["laptop", 1440, 558, { x: 393, y: 30, size: 12.74 }],
+    ["phone", 390, 523, { x: -430, y: 35, size: 14 }],
+  ] as const) {
+    const place: Place = {
+      weeks,
+      aspect: width / height,
+      flat: {
+        x: card.x / height,
+        y: card.y / height,
+        size: card.size / height,
+      },
+    };
+    const at = (t: number, x: number, z: number) => {
+      const c = look(shotAt(t, weeks - 1, place), place.aspect);
+      const [u, v] = project(c, [x, 0, z]);
+      return [u * width, v * height];
+    };
+    test(`every square starts where it was drawn, ${name}`, () => {
+      for (const [w, d] of [
+        [0, 0],
+        [20, 3],
+        [52, 6],
+      ]) {
+        const [x, y] = at(0, w + 0.5, d + 0.5);
+        expect(x).toBeCloseTo(card.x + (w + 0.5) * card.size, 3);
+        expect(y).toBeCloseTo(card.y + (d + 0.5) * card.size, 3);
+      }
+    });
+    test(`and the last weeks stay in the picture on the way, ${name}`, () => {
+      for (let t = 0; t <= 1; t += 0.05) {
+        const [x, y] = at(t, weeks - 3, 3.5);
+        expect(x).toBeGreaterThan(width * 0.3);
+        expect(x).toBeLessThan(width);
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(height * 0.95);
+      }
+    });
+  }
+});
+
 describe("the rail", () => {
   const run = (rail: Rail, seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 60) rail.step(1 / 60);
   };
-  test("opens on the graph, waits, and ends at today", () => {
+  test("a switch: mostly there in under a second, and back in less", () => {
     const rail = new Rail("today", 52, weeks);
     rail.open();
-    run(rail, 1);
     expect(rail.height).toBe(0);
     expect(rail.view).toBe("today");
-    run(rail, 6);
+    run(rail, 0.8);
+    expect(rail.height).toBeGreaterThan(0.7);
+    run(rail, SWITCH.on - 0.7);
     expect(rail.height).toBe(1);
+    expect(rail.moving).toBe(false);
+    rail.close();
+    run(rail, SWITCH.off + 0.05);
+    expect(rail.height).toBe(0);
     expect(rail.moving).toBe(false);
   });
   test("settles on the nearer shot after a nudge", () => {
