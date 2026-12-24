@@ -15,8 +15,8 @@ real grass with light on it. It works because everything around it stays exactly
 as it was.
 
 - **The way in** is the card's own legend, `less ▪▪▪▪▪ more`. Click **more** and you get
-  more. Click it again, press escape or use the switch to go back. Nobody clicks a legend
-  on the way to copying a snippet, and it was already there, so nothing gives it away.
+  more. Press escape or use the switch to go back. Nobody clicks a legend on the way to
+  copying a snippet, and it was already there, so only a pointer cursor gives it away.
 - The squares on the card turn into the grass where they lie, in about a second, and the
   picture opens out from there.
 - While it's on, the address says `&rtx=on` and `copy link` copies that. Whoever opens it

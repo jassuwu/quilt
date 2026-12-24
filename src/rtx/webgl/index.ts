@@ -387,6 +387,8 @@ export const start: StartBed = (setup) => {
     clearTimeout(lingering);
     lingering = 0;
     touch(e.offsetX, e.offsetY);
+    // a mouse that's resting there while it opens isn't asking about a day
+    if (setup.flat && rail.height < 1) return show(null, 0, 0);
     const at = pick(
       camera,
       e.offsetX / width(),

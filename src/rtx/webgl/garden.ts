@@ -448,7 +448,12 @@ export function things(gl: GL, bed: Bed, garden: Garden): Things {
 
   return {
     look(camera, width, height, dt, front) {
-      now = signsFor(width / height < 0.9);
+      // Lying flat they go by which way up the graph is, standing by the window.
+      now = signsFor(
+        camera.above > 0.5
+          ? Math.abs(camera.right[2]) > 0.5
+          : width / height < 0.9,
+      );
       const see = (x: number, y: number, z: number): Seen | null => {
         const [u, v, deep] = project(camera, [x, y, z]);
         if (deep < 0.1) return null;
