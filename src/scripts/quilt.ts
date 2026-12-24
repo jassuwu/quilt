@@ -612,7 +612,7 @@ const fromUrl = parseUsernames(params.get("u") ?? "");
 if (fromUrl.length && input) {
   input.value = fromUrl.join(", ");
   void run(fromUrl, parseYear(params.get("y"))).then(() => {
-    if (currentQuilt && params.has("rtx")) void rtx?.on(900);
+    if (currentQuilt && params.has("rtx")) void rtx?.on(900, params.get("rtx"));
   });
 } else if (input && matchMedia("(pointer: fine)").matches) {
   // desktop only — autofocus on touch would pop the keyboard over the page

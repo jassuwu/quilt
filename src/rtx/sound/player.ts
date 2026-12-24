@@ -4,7 +4,7 @@ import { start, type Playing } from "./grass";
 /** Seconds, more or less, to come and go. */
 const FADE = 0.12;
 /** It's measured quiet, with room over it. This is how loud it plays. */
-const LEVEL = 1.4;
+const LEVEL = 1.8;
 
 /** The sound, on or off. */
 export class Player {

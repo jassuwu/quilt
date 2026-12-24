@@ -69,6 +69,7 @@ export async function turnOn(
   first: Showing,
   {
     hold,
+    word,
     ctx,
     label,
     changed,
@@ -76,6 +77,8 @@ export async function turnOn(
   }: {
     /** How long to leave the flat one up first, in ms. */
     hold: number;
+    /** What the link said, if that's how they got here. */
+    word: string | null;
     ctx: AudioContext;
     /** What the switch says. */
     label(on: boolean): void;
@@ -152,9 +155,7 @@ export async function turnOn(
   /** The last planting owns the stage. */
   let planting = 0;
   // a link says which, and otherwise it's as you left it
-  const said = new URLSearchParams(location.search).get("rtx");
-  let time: Time =
-    (hold ? said : recall(TIME_KEY)) === "night" ? "night" : "sunset";
+  let time: Time = (word ?? recall(TIME_KEY)) === "night" ? "night" : "sunset";
   let hour = TIMES[time];
 
   async function plant(next: Showing): Promise<boolean> {
