@@ -83,12 +83,12 @@ export function harp(rate: number, strings: readonly number[], seed: number) {
       }
     }
     // Long and short ones next to each other, so no side is all bass.
-    const home = (((s * 7) % strings.length) / (strings.length - 1)) * 1.5;
+    const home = (((s * 7) % strings.length) / (strings.length - 1)) * 1.1;
     return {
       first,
       end: hz.length,
-      home: home - 0.75,
-      pan: home - 0.75,
+      home: home - 0.55,
+      pan: home - 0.55,
       dry: 0,
       held: -1,
       since: 1e9,
@@ -179,6 +179,9 @@ export function harp(rate: number, strings: readonly number[], seed: number) {
   let gust = 0.06;
   let lean = 0;
   let still = 0;
+  /** The whole harp turns a little to where the wind is. */
+  let left = 1;
+  let right = 1;
   let build = 1;
   const STEP = Math.round(rate * 0.04);
   let due = 0;
@@ -191,12 +194,12 @@ export function harp(rate: number, strings: readonly number[], seed: number) {
     // Evenings are a little lower than noon.
     const sun = 0.16 * Math.cos(((wind.hour - 13) / 12) * Math.PI);
     const hears = bank.map((string) => {
-      const off = (string.home - lean) / 0.6;
-      const here = gust * (0.35 + 0.95 * Math.exp(-off * off));
+      const off = (string.home - lean * 0.6) / 0.4;
+      const here = gust * (0.2 + 1.1 * Math.exp(-off * off));
       const caught = string.caught(dt) * mix(0.35, 1, string.breath(dt));
       return {
         push: Math.log2(290) + sun + 1.5 * here + 1.3 * (string.air(dt) - 0.5),
-        much: (0.03 + caught * caught * caught) * (0.25 + here),
+        much: (0.03 + caught * caught * caught) * (0.2 + 1.6 * here),
       };
     });
     let sum = 0;
@@ -354,7 +357,13 @@ export function harp(rate: number, strings: readonly number[], seed: number) {
         if (string.held >= 0) string.held += n;
         string.since += n;
       }
+      const turn = 0.32 * lean * Math.min(1, gust * 1.4);
+      const ease = (1 - Math.exp(-n / rate / 0.07)) / n;
+      const stepL = (Math.cos(turn) - Math.sin(turn) - left) * ease;
+      const stepR = (Math.cos(turn) + Math.sin(turn) - right) * ease;
       for (let i = 0; i < n; i++) {
+        left += stepL;
+        right += stepR;
         const into = (L[i] + R[i]) * 0.5;
         const tip =
           pushed < PUSH
@@ -370,8 +379,8 @@ export function harp(rate: number, strings: readonly number[], seed: number) {
         }
         // Straight up to 0.35, then it bends, and 0.48 is the end of it.
         for (const [out, v] of [
-          [outL, L[i] + wood],
-          [outR, R[i] + wood],
+          [outL, L[i] * left + wood],
+          [outR, R[i] * right + wood],
         ] as const) {
           const size = Math.abs(v);
           out[i] =
