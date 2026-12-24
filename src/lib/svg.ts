@@ -98,7 +98,7 @@ function rampFromColor(
   return [level0, ...[0.4, 0.6, 0.8, 1].map((t) => toHex(mix(bg, c, t)))];
 }
 
-function resolvePalette(options: RenderOptions) {
+export function resolvePalette(options: RenderOptions) {
   const theme = options.theme ?? "dark";
   const base = PALETTES[theme];
   const bg =
