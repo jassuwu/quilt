@@ -48,6 +48,18 @@ export interface Place {
   aspect: number;
   /** How tall a day stands, in patches. Absent: everything's ankle high. */
   tall?(week: number, weekday: number): number;
+  /** The flat graph that's on the page already. Absent: it fills the window. */
+  flat?: Flat;
+}
+
+/**
+ * Where a flat graph lies in the picture, in picture heights: the corner of its
+ * first column and Sunday's row, and how big a patch is.
+ */
+export interface Flat {
+  x: number;
+  y: number;
+  size: number;
 }
 
 const DEG = Math.PI / 180;
@@ -96,23 +108,24 @@ export const FOOT = 0.17;
 export const standing = (weeks: number): number =>
   (weeks + MARGIN * 2) / (1 - FOOT);
 
-/**
- * The flat graph the page shows first is drawn with the same numbers (see
- * flat.ts) and lies exactly under the grass.
- */
-function above({ weeks: grown, aspect }: Place): Shot {
-  const tall = aspect < TURNS;
+/** Straight down on the graph, and exactly over the page's own if there is one. */
+function above({ weeks: grown, aspect, flat }: Place): Shot {
+  const tall = !flat && aspect < TURNS;
   // A year that's only just begun leaves room for the rest of it.
   const weeks = Math.max(grown, 53);
-  const h = tall
-    ? standing(weeks)
-    : Math.max(7 + MARGIN * 2, (weeks + MARGIN * 2) / aspect);
+  const h = flat
+    ? 1 / flat.size
+    : tall
+      ? standing(weeks)
+      : Math.max(7 + MARGIN * 2, (weeks + MARGIN * 2) / aspect);
   const fov = 9 * DEG;
   const distance = h / 2 / Math.tan(fov / 2);
   return {
-    target: tall
-      ? [h / 2 - MARGIN, 0, (h * aspect) / 2 - MARGIN]
-      : [weeks / 2, 0, 3.5],
+    target: flat
+      ? [(aspect / 2 - flat.x) * h, 0, (0.5 - flat.y) * h]
+      : tall
+        ? [h / 2 - MARGIN, 0, (h * aspect) / 2 - MARGIN]
+        : [weeks / 2, 0, 3.5],
     distance,
     azimuth: tall ? 90 * DEG : 0,
     elevation: 90 * DEG,
@@ -403,7 +416,7 @@ export function shotAt(height: number, week: number, place: Place): Shot {
         above(place),
         today(week, place),
         h,
-        place.aspect < TURNS ? 3.5 : undefined,
+        !place.flat && place.aspect < TURNS ? 3.5 : undefined,
       )
     : between(today(week, place), inside(week, place), h - 1);
 }
@@ -600,8 +613,8 @@ export const blurAt = (c: Camera, distance: number): number =>
   (2 * c.tanY);
 
 const TRAVEL = 3.4;
-/** How long the flat graph stays before you're let down into it. */
-const HOLD = 1.4;
+/** Out of the flat graph and back into it: a switch, not a journey. */
+export const SWITCH = { on: 1.7, off: 0.8 };
 const REST = 0.45;
 
 /**
@@ -621,7 +634,6 @@ export class Rail {
     seconds: number;
   } | null = null;
   private idle = 9;
-  private hold = 0;
 
   /** `calm` cuts from one place to the next instead of travelling. */
   constructor(
@@ -650,15 +662,18 @@ export class Rail {
     );
   }
 
-  /** The flat graph for a moment, then down into it. */
+  /** From the flat graph down into it. */
   open(): void {
     this.height = this.aimHeight = 0;
-    this.go("today");
-    if (!this.calm) this.hold = HOLD;
+    this.go("today", this.aimWeek, SWITCH.on);
   }
 
-  go(view: View, week = this.aimWeek): void {
-    this.hold = 0;
+  /** And back up out of it, from wherever. */
+  close(): void {
+    this.go("above", this.aimWeek, SWITCH.off);
+  }
+
+  go(view: View, week = this.aimWeek, seconds?: number): void {
     this.aimHeight = VIEWS.indexOf(view);
     this.aimWeek = clamp(week, 0, this.weeks - 1);
     if (this.calm) {
@@ -672,24 +687,19 @@ export class Rail {
       height: this.height,
       week: this.week,
       t: 0,
-      seconds: far > 0.5 ? TRAVEL * Math.sqrt(far) : 1.6,
+      seconds: seconds ?? (far > 0.5 ? TRAVEL * Math.sqrt(far) : 1.6),
     };
   }
 
   /** A nudge from a wheel or a finger, in heights and weeks. */
   slide(height: number, week: number): void {
     this.trip = null;
-    this.hold = 0;
     this.idle = 0;
     this.aimHeight = clamp(this.aimHeight + height, 0, 2);
     this.aimWeek = clamp(this.aimWeek + week, 0, this.weeks - 1);
   }
 
   step(dt: number): void {
-    if (this.hold > 0) {
-      this.hold -= dt;
-      return;
-    }
     if (this.trip) {
       const { trip } = this;
       trip.t = Math.min(1, trip.t + dt / trip.seconds);

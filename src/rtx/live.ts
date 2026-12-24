@@ -1,19 +1,18 @@
 import type { BedSetup, LiveBed } from "./view";
 
 /**
- * Grows a bed on this machine, or doesn't (null), and then the page shows a
- * photograph. An engine that starts and then can't is a machine that said yes
- * and meant no.
+ * Grows a bed on this machine, or doesn't (null). An engine that starts and
+ * then can't is a machine that said yes and meant no.
  */
 export async function grow(setup: BedSetup): Promise<LiveBed | null> {
-  if (setup.debug?.has("photo") || !hasGraphics()) return null;
+  if (!hasGraphics()) return null;
   let bed: LiveBed | undefined;
   try {
     bed = (await import("./webgl")).start(setup);
     await bed.ready;
     return bed;
   } catch (e) {
-    console.warn("quilt: no live grass here, so a photograph.", e);
+    console.warn("quilt: no grass on this machine.", e);
     bed?.destroy();
     return null;
   }

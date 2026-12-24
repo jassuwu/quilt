@@ -1,4 +1,5 @@
 ---
+import RtxOn from "../../components/RtxOn.astro";
 import Layout from "../../layouts/Layout.astro";
 import {
   ContributionsError,
@@ -105,6 +106,9 @@ for (const k of ["theme", "color", "bg", "y"]) {
   const v = Astro.url.searchParams.get(k);
   if (v) knobs.set(k, v);
 }
+// a link that turns the grass on (docs/rtx.md). without it, none of it is here.
+const rtx = ok && Astro.url.searchParams.has("rtx");
+if (rtx) knobs.set("rtx", "on");
 const qs = knobs.toString();
 const editUrl = `/?u=${accounts.join(",")}${qs ? `&${qs}` : ""}`;
 
@@ -186,11 +190,25 @@ Astro.response.headers.set(
           </div>
 
           <div
+            id={rtx ? "card" : undefined}
             class="flex justify-center overflow-x-auto rounded-xl border border-seam p-4 sm:p-6"
             style={`background:${heroBg}`}
           >
             <Fragment set:html={card} />
           </div>
+          {rtx && (
+            <RtxOn
+              card="card"
+              showing={{
+                sources,
+                tint: {
+                  color: look.color,
+                  bg:
+                    look.bg ?? (look.theme === "light" ? "#ffffff" : undefined),
+                },
+              }}
+            />
+          )}
 
           <dl class="flex flex-wrap gap-x-10 gap-y-4">
             <div class="flex flex-col gap-0.5">

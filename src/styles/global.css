@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* words in there would turn into classes in here */
+@source not "../rtx";
 
 /*
   quilt's design system — a cozy patchwork of green squares on dark.
@@ -87,6 +89,11 @@
     display: block;
     max-width: 100%;
     height: auto;
+  }
+
+  /* the last word of the card's legend: see docs/rtx.md */
+  #quilt-graph svg > g > text:last-child {
+    cursor: pointer;
   }
 
   @media (max-width: 640px) {

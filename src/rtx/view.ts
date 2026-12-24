@@ -1,5 +1,6 @@
 import type { AccountContributions } from "../lib/types";
 import type { Bed, BedDay } from "./bed";
+import type { Flat } from "./place/camera";
 
 /** The three composed heights. Scrolling slides between them. */
 export type View = "above" | "today" | "in";
@@ -46,8 +47,13 @@ export interface Heard {
 export interface BedSetup {
   canvas: HTMLCanvasElement;
   accounts: AccountContributions[];
-  /** Where to start. Absent: the opening, from the flat graph down to today. */
+  /** Where to start. Absent: the flat graph, and then down to today. */
   view?: View;
+  /**
+   * The flat graph the grass comes up out of: the corner of its first column
+   * and Sunday's row on the canvas, and a patch's size, in CSS pixels.
+   */
+  flat?(): Flat;
   /** The week to stand at. Absent: the last one. */
   at?: number;
   /** 0 to 24. */
@@ -81,6 +87,8 @@ export interface LiveBed {
   readonly week: number;
   hour: number;
   go(view: View, week?: number): void;
+  /** Back up over the flat graph. Settles when it's lying on it again. */
+  close(): Promise<void>;
   /** Lights one day the way pointing at it does. Null lets go. */
   point(day: BedDay | null): void;
   /** One account's grass stands, the rest lies down. Null brings it all back. */

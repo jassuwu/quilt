@@ -5,6 +5,7 @@ import { mergeContributions } from "../lib/merge";
 import { MAX_ACCOUNTS, parseUsernames } from "../lib/parse";
 import { isHexColor, placeholderSvg, renderQuiltSvg } from "../lib/svg";
 import type { AccountContributions, Quilt } from "../lib/types";
+import { rtxDoor } from "../rtx/door";
 
 type Year = number | "last";
 type EmbedFmt = "md" | "html" | "auto" | "permalink" | "url";
@@ -57,6 +58,7 @@ let activeYear: Year = "last";
 let look: Look = { kind: "default" };
 let embedFmt: EmbedFmt = "md";
 let currentQuilt: Quilt | null = null;
+let currentSources: AccountContributions[] = [];
 // supersession counter — the last-started run owns the DOM
 let runSeq = 0;
 
@@ -202,7 +204,25 @@ function paintCard(): void {
     card ||
     placeholderSvg("no contributions in this range", lookRenderOptions().theme);
   graphEl.scrollLeft = scroll;
+  rtx?.painted();
 }
+
+/** Off unless somebody finds it: see docs/rtx.md. */
+const rtx =
+  graphEl &&
+  rtxDoor(graphEl, {
+    showing() {
+      const { theme, color, bg } = lookRenderOptions();
+      return {
+        sources: currentSources,
+        tint: { color, bg: bg ?? (theme === "light" ? "#ffffff" : undefined) },
+      };
+    },
+    flipped(cannot) {
+      if (cannot) setStatus("rtx needs a graphics card.", true);
+      updateUrl();
+    },
+  });
 
 function renderStats(quilt: Quilt): void {
   if (!statsEl) return;
@@ -309,6 +329,7 @@ function updateUrl(): void {
   };
   set("u", activeUsernames.length ? activeUsernames.join(",") : null);
   set("y", activeYear !== "last" ? String(activeYear) : null);
+  set("rtx", rtx?.lit ? "on" : null);
   // the look rides along, so a shared link reproduces the styled card
   for (const key of ["theme", "color", "bg"]) url.searchParams.delete(key);
   for (const param of lookParams()) {
@@ -407,6 +428,7 @@ async function run(usernames: string[], year: Year): Promise<void> {
   // the funnel: stitch → copy embed / copy link / download png
   track("stitch", { accounts: sources.length });
 
+  currentSources = sources;
   currentQuilt = mergeContributions(sources);
   renderStats(currentQuilt);
   paintCard();
@@ -567,7 +589,8 @@ shareBtn?.addEventListener("click", () => {
   track("copy link");
   // hand over the clean /u/ permalink (the share page), not this editor URL —
   // it reproduces the same look and opens as a real page, not a tiny svg.
-  const link = pageUrl();
+  const url = pageUrl();
+  const link = rtx?.lit ? `${url}${url.includes("?") ? "&" : "?"}rtx=on` : url;
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
     void navigator.share({ url: link }).catch(() => {});
     return;
@@ -586,7 +609,9 @@ syncLookControls();
 const fromUrl = parseUsernames(params.get("u") ?? "");
 if (fromUrl.length && input) {
   input.value = fromUrl.join(", ");
-  void run(fromUrl, parseYear(params.get("y")));
+  void run(fromUrl, parseYear(params.get("y"))).then(() => {
+    if (currentQuilt && params.has("rtx")) void rtx?.on(900);
+  });
 } else if (input && matchMedia("(pointer: fine)").matches) {
   // desktop only — autofocus on touch would pop the keyboard over the page
   input.focus();

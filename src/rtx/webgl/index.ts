@@ -9,6 +9,7 @@ import {
   reach,
   shotAt,
   somewhere,
+  SWITCH,
   type Camera,
   type Place,
 } from "../place/camera";
@@ -63,7 +64,18 @@ export const start: StartBed = (setup) => {
     const h = tall(week, weekday);
     return h > 0.35 ? h * camera.grow : 0;
   };
-  const place = (aspect: number): Place => ({ weeks, aspect, tall });
+  const place = (aspect: number): Place => ({
+    weeks,
+    aspect,
+    tall,
+    flat: rail.height < 1 ? flat() : undefined,
+  });
+  const flat = () => {
+    const at = setup.flat?.();
+    if (!at) return undefined;
+    const h = height();
+    return { x: at.x / h, y: at.y / h, size: at.size / h };
+  };
   const lookNow = (aspect = width() / height()): Camera =>
     look(shotAt(rail.height, rail.week, place(aspect)), aspect);
 
@@ -274,7 +286,10 @@ export const start: StartBed = (setup) => {
     if (risen < 1) {
       if (rail.height > 0) falling += real;
       // and if somebody takes over halfway, the rest get up by themselves
-      risen = Math.min(1, Math.max(risen, rail.height, (falling - 3.4) / 1.5));
+      risen = Math.min(
+        1,
+        Math.max(risen, rail.height, (falling - SWITCH.on) / 1.5),
+      );
     }
     if (settle(real) || rail.moving) stale = true;
     camera = lookNow();
@@ -426,17 +441,6 @@ export const start: StartBed = (setup) => {
       setup.onHour?.(hour);
     } else feel(e);
   });
-  on(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      const unit = e.deltaMode === 1 ? 18 : 1;
-      rail.slide((e.deltaY * unit) / 900, (e.deltaX * unit) / 45);
-      wake();
-    },
-    false,
-  );
-
   // ---- pictures ----
 
   const develop = async (w: number, h: number, c?: Camera) => {
@@ -477,6 +481,14 @@ export const start: StartBed = (setup) => {
         );
       rail.go(view, week);
       wake();
+    },
+    async close() {
+      show(null, 0, 0);
+      hand.on = false;
+      rail.close();
+      wake();
+      if (!calm)
+        await new Promise((done) => setTimeout(done, SWITCH.off * 1000 + 60));
     },
     point(day) {
       chosen = day;

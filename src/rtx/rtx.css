@@ -1,0 +1,122 @@
+/* Only on the page while the grass is. Loaded by src/rtx/index.ts. */
+.rtx-room {
+  --move: 0.9s cubic-bezier(0.65, 0, 0.2, 1);
+  position: relative;
+  height: var(--flat);
+  transition: height var(--move);
+}
+.rtx-room[data-open] {
+  height: var(--tall);
+}
+.rtx-room > .rtx-card {
+  position: relative;
+  z-index: 1;
+  transition:
+    opacity 0.3s,
+    background 0.15s,
+    border-color 0.3s;
+}
+.rtx-room > .rtx-card rect {
+  transition: opacity 0.15s;
+}
+.rtx-room[data-lit] > .rtx-card {
+  overflow: hidden !important;
+  pointer-events: none;
+  background: none !important;
+}
+.rtx-room[data-lit] > .rtx-card rect {
+  opacity: 0;
+}
+.rtx-room[data-open] > .rtx-card {
+  opacity: 0 !important;
+}
+
+.rtx-stage {
+  position: absolute;
+  top: 0;
+  left: var(--left);
+  width: var(--wide);
+  height: var(--tall);
+  visibility: hidden;
+  clip-path: inset(var(--clip) round 10px);
+  transition: clip-path var(--move);
+}
+.rtx-room[data-lit] > .rtx-stage {
+  visibility: visible;
+}
+.rtx-room[data-open] > .rtx-stage {
+  clip-path: inset(0 0 0 0 round 0);
+}
+.rtx-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* a finger going up or down scrolls the page, going across it's a hand */
+  touch-action: pan-y pinch-zoom;
+}
+.rtx-stage canvas + canvas {
+  opacity: 0;
+}
+
+.rtx-switch,
+.rtx-views button {
+  cursor: pointer;
+  border: 1px solid var(--color-seam);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  padding: 0.3rem 0.65rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rtx-switch {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 2;
+  background: var(--color-surface);
+  font-weight: 600;
+}
+.rtx-switch b {
+  display: inline-block;
+  width: 1.9rem;
+  font-weight: 600;
+  text-align: right;
+}
+.rtx-switch[aria-pressed="true"] {
+  color: var(--color-text);
+}
+.rtx-switch[aria-pressed="true"] b {
+  color: var(--color-accent);
+}
+.rtx-views {
+  position: absolute;
+  bottom: 0.9rem;
+  left: max(1.25rem, calc(0px - var(--left)));
+  display: flex;
+  gap: 0.4rem;
+}
+.rtx-views button[aria-pressed="true"] {
+  color: var(--color-text);
+}
+.rtx-day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border: 1px solid var(--color-seam);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+  padding: 0.2rem 0.5rem;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rtx-room,
+  .rtx-room * {
+    transition: none !important;
+  }
+}

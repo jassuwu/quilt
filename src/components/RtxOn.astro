@@ -1,0 +1,34 @@
+---
+import type { Showing } from "../rtx";
+
+/** Only on a share page whose address says `?rtx`: it opens flat, then turns on. */
+interface Props {
+  /** The id of the element with the card in it. */
+  card: string;
+  showing: Showing;
+}
+const { card, showing } = Astro.props;
+const data = JSON.stringify(showing).replaceAll("<", "\\u003c");
+---
+
+<script
+  id="rtx-showing"
+  type="application/json"
+  data-card={card}
+  is:inline
+  set:html={data}
+/>
+<script>
+  import { turnOn } from "../rtx";
+  const data = document.getElementById("rtx-showing")!;
+  void turnOn(
+    document.getElementById(data.dataset.card!)!,
+    JSON.parse(data.textContent!),
+    900,
+    () => {
+      const url = new URL(location.href);
+      url.searchParams.delete("rtx");
+      history.replaceState(null, "", url);
+    },
+  );
+</script>
