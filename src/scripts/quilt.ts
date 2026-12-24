@@ -589,8 +589,8 @@ shareBtn?.addEventListener("click", () => {
   track("copy link");
   // hand over the clean /u/ permalink (the share page), not this editor URL —
   // it reproduces the same look and opens as a real page, not a tiny svg.
-  const url = pageUrl();
-  const link = rtx?.lit ? `${url}${url.includes("?") ? "&" : "?"}rtx=on` : url;
+  // with the grass on, the address bar is what says so
+  const link = rtx?.lit ? location.href : pageUrl();
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
     void navigator.share({ url: link }).catch(() => {});
     return;

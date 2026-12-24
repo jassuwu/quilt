@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* words in there would turn into classes in here */
 @source not "../rtx";
+@source not "../../tests/rtx";
 
 /*
   quilt's design system — a cozy patchwork of green squares on dark.

@@ -19,19 +19,21 @@ as it was.
   on the way to copying a snippet, and it was already there, so nothing gives it away.
 - The squares on the card turn into the grass where they lie, in about a second, and the
   picture opens out from there.
-- `?rtx` on a link does the same: whoever opens it sees the flat quilt first.
-- The card, the snippet, the embed and `?theme` don't know about any of it.
+- While it's on, the address says `&rtx=on` and `copy link` copies that. Whoever opens it
+  sees the flat quilt first, and then it turns on.
+- The card, the snippet, the embed and the share page don't know about any of it.
 
 ## What keeps it out of the way
 
 - `src/rtx/` is everything about the grass. The page has one listener for the word, and
   loads the rest with a dynamic `import()` when it's clicked.
-- `/u/a,b` has no script for it at all unless the address says `?rtx`.
+- `/u/a,b` and the README card are the same bytes as before.
 - Tailwind is told not to read `src/rtx`, or words in it would turn into classes in
   everybody's stylesheet.
 
 ## Sound
 
 Not chosen yet, so the grass is silent on the site. `src/rtx/sound/` has three sets that
-share one interface (`set.ts`), and `/listen` is a page for choosing between them. When
-one's chosen, the other two and the page go.
+share one interface (`set.ts`), and `src/rtx/listen/` is a page for choosing between them,
+built by itself (`bun run listen`) so the site doesn't know it exists. When one's chosen,
+the other two and the page go.
