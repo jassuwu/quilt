@@ -63,13 +63,6 @@
   opacity: 0;
 }
 
-#quilt-rtx[aria-pressed="true"] {
-  color: var(--color-text);
-}
-#quilt-rtx[aria-pressed="true"] b {
-  color: var(--color-accent);
-}
-
 .rtx-day {
   position: absolute;
   top: 0;

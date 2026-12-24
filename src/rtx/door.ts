@@ -17,10 +17,8 @@ export function rtxDoor(
 ) {
   let rtx: Rtx | null = null;
   let busy = false;
-  const label = (on: boolean) => {
-    button.lastElementChild!.textContent = on ? "ON" : "OFF";
+  const label = (on: boolean) =>
     button.setAttribute("aria-pressed", String(on));
-  };
 
   /** `hold` leaves the flat one up that long first, in ms. */
   async function on(hold = 0): Promise<void> {
