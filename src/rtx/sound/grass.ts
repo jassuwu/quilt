@@ -18,7 +18,13 @@ export interface Playing {
 }
 
 /** How loud each of them is, over what it was recorded at. */
-const LEVELS = { evening: 0.28, night: 0.24, wind: 0.5, grass: 0.45, dry: 0.18 };
+const LEVELS = {
+  evening: 0.28,
+  night: 0.24,
+  wind: 0.5,
+  grass: 0.45,
+  dry: 0.18,
+};
 /** Hand widths a second that count as a brisk stroke. */
 const BRISK = 14;
 /**

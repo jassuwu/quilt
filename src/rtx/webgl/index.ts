@@ -259,10 +259,13 @@ export const start: StartBed = (setup) => {
           )
         : 0,
     );
-    const day = byPatch.get(Math.floor(hand.x) * 7 + Math.floor(hand.z));
+    // past Saturday the numbers go on into next week, and the grass doesn't
+    const inBed = hand.x >= 0 && hand.x < weeks && hand.z >= 0 && hand.z < 7;
+    const day = inBed
+      ? byPatch.get(Math.floor(hand.x) * 7 + Math.floor(hand.z))
+      : undefined;
     const most = day ? day.split.indexOf(Math.max(...day.split)) : 0;
     const [u] = project(camera, [hand.x, 0, hand.z]);
-    const inBed = hand.x >= 0 && hand.x < weeks && hand.z >= 0 && hand.z < 7;
     const grown = day && day.growth > 0;
     return {
       dt,
