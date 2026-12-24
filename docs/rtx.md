@@ -35,14 +35,22 @@ as it was.
 
 ## Sound
 
-On when the grass is, and only the set that's playing gets loaded. `src/rtx/sound/` has
-three that share one interface (`set.ts`) and a player for one at a time (`player.ts`).
-`recorded` is what you get first. The picker in the grass has the others and `off`, and the
-browser remembers the choice.
+On when the grass is, with a button to turn it off, and the browser remembers which.
+`src/rtx/sound/grass.ts` is all of it and `player.ts` turns it on and off. It's five
+recordings, 1.3 MB, loaded only when it plays: `clips/SOURCES.md` says whose they are and
+what was done to them.
+
+- In the grass you hear somebody going through tall grass, for as long as the hand moves and
+  0.3 s after. Quicker is louder and brighter, taller and thicker is louder, and it comes
+  from where the hand is.
+- Off the bed it's dry stubble, so it's the same recording without its body, and quieter. An
+  empty day is soil and makes next to no sound.
+- Behind it there's a meadow until dark and crickets after, and wind when a gust goes by.
 
 A browser won't make a sound before there's been a click, so somebody who opens a link sees
 `click for sound` until there has.
 
-`src/rtx/listen/` is a page with nothing but the grass and the sets on it. `bun run listen`
-serves it. It's built apart from the site, because sharing files with it would change what
-everybody downloads. When one set's chosen, the other two and the page go.
+## Night
+
+`sunset` and `night` are in the bar, and the browser remembers which. `?rtx=night` is the
+link to it. The sun and the moon can still be dragged to any hour between.
