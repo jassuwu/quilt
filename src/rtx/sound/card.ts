@@ -37,6 +37,9 @@ const clamp = (v: number, lo: number, hi: number): number =>
 /** How far to go towards something in `dt` when it takes `tau` to get there. */
 const step = (dt: number, tau: number): number => 1 - Math.exp(-dt / tau);
 
+/** Lets the page draw something before the next bit of arithmetic. */
+const breathe = (): Promise<void> => new Promise((go) => setTimeout(go));
+
 /** The same numbers every time, so two measurements can be compared. */
 function dice(seed: number): () => number {
   return () => {
@@ -68,28 +71,25 @@ function noise(
   ctx: BaseAudioContext,
   roll: () => number,
   secs: number,
-  channels: number,
   hz: number,
   poles: number,
+  rate = ctx.sampleRate,
 ): AudioBuffer {
-  const size = Math.round(secs * ctx.sampleRate);
-  const buffer = ctx.createBuffer(channels, size, ctx.sampleRate);
-  const k = 1 - Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
-  for (let c = 0; c < channels; c++) {
-    const x = buffer.getChannelData(c);
-    for (let i = 0; i < size; i++) x[i] = roll() * 2 - 1;
-    for (let p = 0; p < poles; p++) {
-      // The end of the loop runs into its start.
-      let y = 0;
-      for (let i = Math.max(0, size - ctx.sampleRate); i < size; i++)
-        y += (x[i] - y) * k;
-      for (let i = 0; i < size; i++) x[i] = y += (x[i] - y) * k;
-    }
-    let sum = 0;
-    for (const v of x) sum += v * v;
-    const even = 1 / Math.sqrt(sum / size);
-    for (let i = 0; i < size; i++) x[i] *= even;
+  const size = Math.round(secs * rate);
+  const buffer = ctx.createBuffer(1, size, rate);
+  const k = 1 - Math.exp((-2 * Math.PI * hz) / rate);
+  const x = buffer.getChannelData(0);
+  for (let i = 0; i < size; i++) x[i] = roll() * 2 - 1;
+  for (let p = 0; p < poles; p++) {
+    // The end of the loop runs into its start.
+    let y = 0;
+    for (let i = Math.max(0, size - rate); i < size; i++) y += (x[i] - y) * k;
+    for (let i = 0; i < size; i++) x[i] = y += (x[i] - y) * k;
   }
+  let sum = 0;
+  for (const v of x) sum += v * v;
+  const even = 1 / Math.sqrt(sum / size);
+  for (let i = 0; i < size; i++) x[i] *= even;
   return buffer;
 }
 
@@ -124,15 +124,16 @@ function box(ctx: BaseAudioContext, roll: () => number): AudioBuffer {
   for (let c = 0; c < 2; c++) {
     const x = buffer.getChannelData(c);
     for (const { hz, fade } of panels) {
-      const turn = roll() * 2 * Math.PI;
+      const from = roll() * 2 * Math.PI;
       const loud = 0.05 + 0.05 * roll();
+      let re = loud * Math.cos(from);
+      let im = loud * Math.sin(from);
+      const less = Math.exp(-1 / rate / fade);
+      const cos = less * Math.cos((2 * Math.PI * hz) / rate);
+      const sin = less * Math.sin((2 * Math.PI * hz) / rate);
       for (let i = 0; i < size; i++) {
-        const t = i / rate;
-        x[i] +=
-          loud *
-          Math.exp(-t / fade) *
-          Math.min(1, t / 0.0008) *
-          Math.sin(2 * Math.PI * hz * t + turn);
+        x[i] += im * Math.min(1, i / rate / 0.0008);
+        [re, im] = [re * cos - im * sin, re * sin + im * cos];
       }
     }
     for (const ms of [1.1, 2.3, 3.7, 5.9, 8.4]) {
@@ -226,7 +227,7 @@ export const set: SoundSet = {
     const turning = gain(0, inside);
     extra.connect(push).connect(turning.gain);
 
-    const wander = noise(ctx, roll, 11, 1, 0.9, 2);
+    const wander = noise(ctx, roll, 11, 0.9, 2, 8000);
     const harmonics = tone(ctx, roll, fanHarmonics(roll));
     FANS.forEach(({ speed, pan }, i) => {
       const fan = sing(harmonics, SHAFT * speed);
@@ -240,11 +241,17 @@ export const set: SoundSet = {
       drift.connect(gain(SHAFT * 0.0006, fan.frequency));
       drift.connect(gain(LEVEL.fan * 0.12, loud.gain));
     });
-    const breath = noise(ctx, roll, 6, 2, 1100, 3);
-    for (const rate of [1, 0.83]) {
-      const air = loop(breath, rate);
-      extra.connect(gain(rate, air.playbackRate));
-      air.connect(gain(LEVEL.air * 0.7, turning));
+    // A loop of air for each ear. They're dull enough for half the sample rate.
+    for (const [secs, pan] of [
+      [4.1, -0.8],
+      [5.3, 0.8],
+    ]) {
+      await breathe();
+      const air = loop(noise(ctx, roll, secs, 1100, 3, ctx.sampleRate / 2));
+      extra.connect(air.playbackRate);
+      const place = new StereoPannerNode(ctx, { pan });
+      air.connect(gain(LEVEL.air, place));
+      place.connect(turning);
     }
     sing(tone(ctx, roll, [0, 1, 0.6, 0.45, 0.2, 0.12, 0.08]), HUM).connect(
       gain(LEVEL.hum, inside),
@@ -280,7 +287,7 @@ export const set: SoundSet = {
     pulses.connect(chopped);
     const rasp = gain(0, pulses.frequency);
     const frames = loop(passes(ctx));
-    const ragged = loop(noise(ctx, roll, 1.7, 1, 700, 1));
+    const ragged = loop(noise(ctx, roll, 1.7, 700, 1));
     ragged.connect(rasp);
     ragged.connect(gain(0.09, frames.playbackRate));
     const chop = gain(0, chopped.gain);
