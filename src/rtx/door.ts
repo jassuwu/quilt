@@ -22,11 +22,8 @@ export function rtxDoor(
     button.setAttribute("aria-pressed", String(on));
   };
 
-  /**
-   * `hold` leaves the flat one up that long first, in ms. `word` is what the link
-   * said, if there was one.
-   */
-  async function on(hold = 0, word: string | null = null): Promise<void> {
+  /** `hold` leaves the flat one up that long first, in ms. */
+  async function on(hold = 0): Promise<void> {
     if (rtx || busy) return;
     busy = true;
     // sound has to be asked for in the click itself
@@ -37,10 +34,8 @@ export function rtxDoor(
       const { turnOn } = await import(".");
       rtx = await turnOn(card, page.showing(), {
         hold,
-        word,
         ctx,
         label,
-        changed: () => page.flipped(),
         gone() {
           left = true;
           rtx = null;
@@ -75,9 +70,8 @@ export function rtxDoor(
   });
 
   return {
-    /** What the address says while it's on. */
     get lit() {
-      return rtx?.word ?? null;
+      return !!rtx;
     },
     on,
     /** The card was painted again. */

@@ -60,12 +60,12 @@ export interface BedSetup {
   flat?(): Flat;
   /** The week to stand at. Absent: the last one. */
   at?: number;
-  /** 0 to 24. */
+  /** 0 to 24, to start at. */
   hour?: number;
   tint?: Tint;
   /** Hold the clock at this second and only draw when something changes. */
   still?: number;
-  /** Reduced motion: no opening, no travel, a breath of wind at most. */
+  /** Reduced motion: no opening, no travel, a breath of wind, and the sun stays put. */
   calm?: boolean;
   /** For looking into things: blades, dpr, photo… straight from the address. */
   debug?: URLSearchParams;
@@ -73,12 +73,6 @@ export interface BedSetup {
   onPoint?(day: BedDay | null, x: number, y: number): void;
   /** The hand moved through grass, this many patches of it. */
   onTouch?(distance: number): void;
-  /** The camera is heading for this view and standing at this week. */
-  onMove?(view: View, week: number): void;
-  /** Somebody's started looking round, or gone in or out. */
-  onSteer?(): void;
-  /** The sun was dragged. */
-  onHour?(hour: number): void;
   onFrame?(heard: Heard): void;
   /** The graphics card went away and took the grass with it. */
   onGone?(): void;
@@ -91,8 +85,7 @@ export interface LiveBed {
   readonly bed: Bed;
   readonly view: View;
   readonly week: number;
-  hour: number;
-  go(view: View, week?: number): void;
+  readonly hour: number;
   /** Back up over the flat graph. Settles when it's lying on it again. */
   close(): Promise<void>;
   /** Lights one day the way pointing at it does. Null lets go. */

@@ -1,4 +1,4 @@
-import { bestWeek, makeBed, type BedDay } from "../bed";
+import { makeBed, type BedDay } from "../bed";
 import {
   look,
   patchBox,
@@ -15,7 +15,7 @@ import {
   type Place,
 } from "../place/camera";
 import { layGarden } from "../place/garden";
-import { dyeOf, HOUR, lightAt } from "../place/hours";
+import { dyeOf, HOUR, later, lightAt } from "../place/hours";
 import { SIGN_FONT } from "../place/signs";
 import type { Heard, StartBed, Tint } from "../view";
 import { Pace, qualityFrom } from "./pace";
@@ -329,6 +329,9 @@ export const start: StartBed = (setup) => {
     if (resized) [canvas.width, canvas.height] = [w, h];
     const dt = still === null ? Math.min(real, 1 / 20) : 0;
     clock += dt;
+    // The day starts going by once it's open, and waits while somebody has the sun.
+    if (dt && !calm && !sun && !leaving && rail.height > 0.99)
+      hour = later(hour, dt);
     if (began - touched > 120) {
       hand.vx *= 0.8;
       hand.vz *= 0.8;
@@ -339,17 +342,8 @@ export const start: StartBed = (setup) => {
     if (idle < DOZE) pace.note(gpu, gap, rail.moving);
     // dozing there's no gap to go by, so only sharper if there's surely room
     else if (gpu !== null) pace.note(Math.min(gpu, 16), 1000 / 60, false);
-    tell();
     if (still === null) setup.onFrame?.(heard(real));
     cpu += (performance.now() - began - cpu) * 0.05;
-  };
-
-  let told = { view: rail.view, week: rail.heading };
-  const tell = () => {
-    const [view, week] = [rail.view, rail.heading];
-    if (view === told.view && week === told.week) return;
-    told = { view, week };
-    setup.onMove?.(view, week);
   };
 
   // ---- getting going ----
@@ -444,7 +438,6 @@ export const start: StartBed = (setup) => {
     if (dragging) return;
     dragging = true;
     canvas.style.cursor = "grabbing";
-    setup.onSteer?.();
   };
   const goRound = (x: number, y: number) => {
     if (leaving) return;
@@ -456,14 +449,16 @@ export const start: StartBed = (setup) => {
       Math.max(-0.12 - from, round.toPitch + (y / height()) * 1.7),
     );
   };
-  /** In towards what's under the pointer, `by` heights. */
+  /** In towards what's under the pointer, or the nearest grass, `by` heights. */
   const goIn = (by: number, along = 0) => {
     if (leaving) return;
     const left = 2 - rail.reached;
-    const there =
-      by > 0 && under && left > 0.01
-        ? (under.week - rail.heading) * Math.min(1, by / left)
-        : 0;
+    let there = 0;
+    if (by > 0 && left > 0.01) {
+      const to =
+        under?.week ?? somewhere(rail.heading, place(width() / height()));
+      there = (to - rail.heading) * Math.min(1, by / left);
+    }
     rail.slide(by, along + there);
     wake();
   };
@@ -514,7 +509,6 @@ export const start: StartBed = (setup) => {
       const to = sun.hour + ((x - sun.x) / width()) * 14;
       hour = ((to % 24) + 24) % 24;
       wake();
-      setup.onHour?.(hour);
     } else if (fingers.size > 1) {
       const [other] = [...fingers].filter(([id]) => id !== e.pointerId);
       const [a, b] = other[1];
@@ -547,7 +541,6 @@ export const start: StartBed = (setup) => {
       wheeled = e.timeStamp;
       if (through) return;
       e.preventDefault();
-      setup.onSteer?.();
       goIn(by, along);
     },
     false,
@@ -575,25 +568,6 @@ export const start: StartBed = (setup) => {
     },
     get hour() {
       return hour;
-    },
-    set hour(h) {
-      hour = h;
-      wake();
-    },
-    go(view, week) {
-      show(null, 0, 0);
-      round.toYaw = round.toPitch = 0;
-      // from today it's down into your best week, from anywhere else into the
-      // nearest one with grass in it
-      if (view === "in")
-        week ??= somewhere(
-          bed.total && rail.heading === weeks - 1
-            ? bestWeek(bed)
-            : rail.heading,
-          place(width() / height()),
-        );
-      rail.go(view, week);
-      wake();
     },
     async close() {
       leaving = true;

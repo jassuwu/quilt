@@ -126,10 +126,3 @@ export function makeBed(sources: AccountContributions[]): Bed {
       : 1,
   };
 }
-
-/** The Sunday-to-Saturday with the most in it. */
-export function bestWeek(bed: Bed): number {
-  const sums = new Float64Array(Math.max(1, bed.weeks));
-  for (const d of bed.days) sums[d.week] += d.count;
-  return sums.indexOf(Math.max(...sums));
-}

@@ -6,12 +6,10 @@ const FADE = 0.12;
 /** It's measured quiet, with room over it. This is how loud it plays. */
 const LEVEL = 1.8;
 
-/** The sound, on or off. */
+/** The sound, for as long as the grass is on. */
 export class Player {
   #out: GainNode;
-  #on: { playing: Playing; gain: GainNode } | null = null;
-  /** The last word counts, however long an earlier one takes to load. */
-  #turn = 0;
+  #playing: Playing | null = null;
   #off = new AbortController();
   /** Nobody can see the grass, so nobody hears it. */
   #away = false;
@@ -20,12 +18,8 @@ export class Player {
    * Make the context in a click, or the browser won't let it make a sound. If
    * there hasn't been one yet it waits, and starts at the next.
    */
-  constructor(
-    readonly ctx: AudioContext,
-    /** Whether it's still waiting for that click. */
-    waiting?: (yes: boolean) => void,
-  ) {
-    this.#out = new GainNode(ctx, { gain: LEVEL });
+  constructor(readonly ctx: AudioContext) {
+    this.#out = new GainNode(ctx, { gain: 0 });
     // Two handfuls at once can add up to more than there's room for.
     this.#out
       .connect(
@@ -49,68 +43,45 @@ export class Player {
       () => (document.hidden ? void ctx.suspend() : wake()),
       { signal },
     );
-    ctx.addEventListener(
-      "statechange",
-      () => document.hidden || waiting?.(ctx.state !== "running"),
-      { signal },
-    );
     wake();
-    setTimeout(() => {
-      if (!signal.aborted) waiting?.(ctx.state !== "running");
-    }, 300);
   }
 
-  async play(on: boolean): Promise<void> {
-    const turn = ++this.#turn;
-    const { ctx } = this;
-    this.#hush();
-    if (!on) return;
-    const gain = new GainNode(ctx, { gain: 0 });
-    gain.connect(this.#out);
-    try {
-      const playing = await start(ctx, gain);
-      if (turn === this.#turn) {
-        this.#on = { playing, gain };
-        gain.gain.setTargetAtTime(1, ctx.currentTime, FADE);
-        return;
-      }
-      playing.stop();
-    } catch (e) {
-      if (turn === this.#turn) throw e;
-    }
-    gain.disconnect();
+  async play(): Promise<void> {
+    const playing = await start(this.ctx, this.#out);
+    // it can have been switched off again before it loaded
+    if (this.#off.signal.aborted) return playing.stop();
+    this.#playing = playing;
+    this.#fade(FADE);
   }
 
   frame(heard: Heard): void {
     if (this.ctx.state === "running")
-      this.#on?.playing.frame(heard, this.ctx.currentTime);
+      this.#playing?.frame(heard, this.ctx.currentTime);
   }
 
   /** Out of sight and back. */
   away(yes: boolean): void {
     if (yes === this.#away) return;
     this.#away = yes;
-    this.#out.gain.setTargetAtTime(yes ? 0 : LEVEL, this.ctx.currentTime, 0.25);
+    this.#fade(0.25);
   }
 
   /** For good. */
   close(): void {
-    this.#turn++;
     this.#off.abort();
-    this.#hush();
+    this.#away = true;
+    this.#fade(FADE);
     setTimeout(() => {
+      this.#playing?.stop();
       if (this.ctx.state !== "closed") void this.ctx.close();
     }, FADE * 7000);
   }
 
-  #hush(): void {
-    const was = this.#on;
-    this.#on = null;
-    if (!was) return;
-    was.gain.gain.setTargetAtTime(0, this.ctx.currentTime, FADE);
-    setTimeout(() => {
-      was.playing.stop();
-      was.gain.disconnect();
-    }, FADE * 6000);
+  #fade(seconds: number): void {
+    this.#out.gain.setTargetAtTime(
+      this.#away || !this.#playing ? 0 : LEVEL,
+      this.ctx.currentTime,
+      seconds,
+    );
   }
 }

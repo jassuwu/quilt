@@ -11,6 +11,7 @@ import {
   HOUR,
   dyeOf,
   hazeColour,
+  later,
   lightAt,
   rgb,
   skyColour,
@@ -94,6 +95,38 @@ describe("the light", () => {
     expect(lightAt(23).flies).toBe(1);
     expect(lightAt(23).moon).toBe(1);
     expect(lightAt(12.5).night).toBe(0);
+  });
+});
+
+describe("the day going by", () => {
+  /** Seconds from one hour to another at sixty frames a second. */
+  const between = (from: number, to: number) => {
+    let hour = from;
+    let frames = 0;
+    for (let left = (to - from + 24) % 24 || 24; left > 0; frames++) {
+      const next = later(hour, 1 / 60);
+      const step = (next - hour + 24) % 24;
+      expect(step).toBeGreaterThan(0);
+      expect(step).toBeLessThan(0.01);
+      left -= step;
+      hour = next;
+    }
+    return frames / 60;
+  };
+
+  test("all the way round is about a minute and a half", () => {
+    const lap = between(HOUR, HOUR);
+    expect(lap).toBeGreaterThan(80);
+    expect(lap).toBeLessThan(100);
+  });
+
+  test("the sun's down in ten seconds, and it's night in twenty five", () => {
+    expect(between(HOUR, 19.6)).toBeLessThan(10);
+    expect(between(HOUR, 21.5)).toBeLessThan(25);
+  });
+
+  test("there's more night in it than afternoon", () => {
+    expect(between(21, 4.6)).toBeGreaterThan(between(12, 16) * 2);
   });
 });
 

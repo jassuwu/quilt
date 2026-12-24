@@ -27,14 +27,29 @@ export type Rgb = [number, number, number];
 
 /** When you arrive: a little before sunset. */
 export const HOUR = 18.67;
-/** The other one there's a button for: the moon's up and it isn't pitch dark. */
-export const NIGHT = 23;
 /** When the sun is on the horizon. */
 export const SUNRISE = 5.9;
 export const SUNSET = 19.6;
 /** When the shade changes hands, sun to moon and back. Both are out just then. */
 const MOONSET = 5.2;
 const MOONRISE = 20.2;
+
+/**
+ * How fast the day goes by, in hours a second. All the way round is a minute and a
+ * half: slow while the sun's going down, and quick through the afternoon, when the
+ * light hardly changes.
+ */
+const PASSING: [hour: number, rate: number][] = [
+  [2, 0.28],
+  [5, 0.17],
+  [6.6, 0.17],
+  [9, 0.5],
+  [15, 0.5],
+  [18, 0.14],
+  [19.6, 0.1],
+  [20.6, 0.18],
+  [22, 0.28],
+];
 
 export interface Light {
   /** Towards the disc in the sky, sun or moon. It can be under the horizon. */
@@ -303,6 +318,19 @@ const blend = <T extends number[]>(a: T, b: T, t: number): T =>
   a.map((v, i) => lerp(v, b[i], t)) as T;
 const wrap = (h: number): number => ((h % 24) + 24) % 24;
 const DEG = Math.PI / 180;
+
+/** What time it is a moment later. `seconds` is a frame or so. */
+export function later(hour: number, seconds: number): number {
+  const n = PASSING.length;
+  const i = Math.max(
+    0,
+    PASSING.findIndex(([at]) => at > hour),
+  );
+  const [t1, b] = PASSING[i];
+  const [t0, a] = PASSING[(i + n - 1) % n];
+  const t = wrap(hour - t0) / wrap(t1 - t0);
+  return wrap(hour + seconds * lerp(a, b, t));
+}
 
 function mixedAt(h: number): Hour {
   const n = HOURS.length;

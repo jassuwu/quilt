@@ -22,8 +22,9 @@ as it was.
   sees the flat quilt first, and then it turns on.
 - The card, the snippet, the embed and the share page don't know about any of it. A README
   shows the card as an `<img>`, so there's nothing in it to click and no script to run.
-- **In it**, a mouse going over the grass is a hand. Held down it looks around, and the
-  wheel goes in and out. All the way in or out, the page scrolls again.
+- **In it** there are no buttons and no words, only the grass. A mouse going over it is a
+  hand. Held down it looks around, and the wheel goes in and out. All the way in or out, the
+  page scrolls again. On a phone one finger is the hand, and two look around and pinch.
 
 ## What keeps it out of the way
 
@@ -35,9 +36,8 @@ as it was.
 
 ## Sound
 
-On when the grass is, with a button to turn it off, and the browser remembers which.
-`src/rtx/sound/grass.ts` is all of it and `player.ts` turns it on and off. It's five
-recordings, 1.3 MB, loaded only when it plays: `clips/SOURCES.md` says whose they are and
+On when the grass is, and off when it's off or out of sight. `src/rtx/sound/grass.ts` is all
+of it and `player.ts` turns it on and off. It's five recordings, 1.3 MB, loaded only when it plays: `clips/SOURCES.md` says whose they are and
 what was done to them.
 
 - In the grass you hear somebody going through tall grass, for as long as the hand moves and
@@ -47,10 +47,12 @@ what was done to them.
   empty day is soil and makes next to no sound.
 - Behind it there's a meadow until dark and crickets after, and wind when a gust goes by.
 
-A browser won't make a sound before there's been a click, so somebody who opens a link sees
-`click for sound` until there has.
+A browser won't make a sound before there's been a click, so for somebody who opens a link it
+starts at their first one, wherever it is.
 
-## Night
+## Day and night
 
-`sunset` and `night` are in the bar, and the browser remembers which. `?rtx=night` is the
-link to it. The sun and the moon can still be dragged to any hour between.
+It opens a little before sunset and the day goes by from there: sunset in about ten seconds,
+night by twenty five, and all the way round in a minute and a half. `PASSING` in
+`src/rtx/place/hours.ts` says how fast each hour goes. The sun and the moon can be dragged,
+and it carries on from where they're let go. With reduced motion on, the sun stays where it is.

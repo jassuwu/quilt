@@ -331,7 +331,7 @@ function updateUrl(): void {
   };
   set("u", activeUsernames.length ? activeUsernames.join(",") : null);
   set("y", activeYear !== "last" ? String(activeYear) : null);
-  set("rtx", rtx?.lit ?? null);
+  set("rtx", rtx?.lit ? "on" : null);
   // the look rides along, so a shared link reproduces the styled card
   for (const key of ["theme", "color", "bg"]) url.searchParams.delete(key);
   for (const param of lookParams()) {
@@ -612,7 +612,7 @@ const fromUrl = parseUsernames(params.get("u") ?? "");
 if (fromUrl.length && input) {
   input.value = fromUrl.join(", ");
   void run(fromUrl, parseYear(params.get("y"))).then(() => {
-    if (currentQuilt && params.has("rtx")) void rtx?.on(900, params.get("rtx"));
+    if (currentQuilt && params.has("rtx")) void rtx?.on(900);
   });
 } else if (input && matchMedia("(pointer: fine)").matches) {
   // desktop only — autofocus on touch would pop the keyboard over the page
