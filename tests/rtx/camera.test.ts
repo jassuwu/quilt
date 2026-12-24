@@ -16,6 +16,7 @@ import {
   shotAt,
   somewhere,
   SWITCH,
+  turned,
   toward,
   type Place,
   type Vec3,
@@ -302,13 +303,16 @@ describe("the rail", () => {
     expect(rail.height).toBe(0);
     expect(rail.moving).toBe(false);
   });
-  test("settles on the nearer shot after a nudge", () => {
+  test("stays where a nudge leaves it, and never gets to the flat graph", () => {
     const rail = new Rail("today", 20, weeks);
     rail.slide(0.7, -3);
     run(rail, 5);
-    expect(rail.height).toBeCloseTo(2, 2);
+    expect(rail.height).toBeCloseTo(1.7, 2);
     expect(rail.heading).toBe(17);
     expect(rail.moving).toBe(false);
+    rail.slide(-3, 0);
+    run(rail, 5);
+    expect(rail.height).toBeCloseTo(1, 2);
   });
   test("cuts when it should keep calm, and stays in the year", () => {
     const rail = new Rail("above", 0, weeks, true);
@@ -318,6 +322,31 @@ describe("the rail", () => {
     expect(rail.height).toBe(2);
     expect(rail.week).toBe(52);
   });
+});
+
+test("looking round keeps the lens on the same thing, and out of the grass", () => {
+  const grow = 0.8;
+  for (const aspect of [0.5, 1.6, 2.6])
+    for (const height of [1, 1.5, 2]) {
+      const place = { weeks: 53, aspect, tall: () => grow };
+      const shot = shotAt(height, 30, place);
+      expect(turned(shot, { yaw: 0, pitch: 0 }, place)).toBe(shot);
+      let was = look(turned(shot, { yaw: 0, pitch: -0.5 }, place), aspect);
+      for (let yaw = 0; yaw < 6.3; yaw += 0.02) {
+        const c = look(turned(shot, { yaw, pitch: -0.5 }, place), aspect);
+        const [u, v] = project(c, shot.target);
+        expect(u).toBeCloseTo(0.5, 6);
+        expect(v).toBeCloseTo(0.5, 6);
+        const [x, y, z] = c.eye;
+        const over = x > 1 && x < 52 && z > 1 && z < 6;
+        if (yaw > 0.4 && over) expect(y).toBeGreaterThan(grow * c.grow);
+        expect(y).toBeGreaterThan(0.1);
+        // and it glides
+        const step = Math.hypot(...c.eye.map((e, i) => e - was.eye[i]));
+        expect(step).toBeLessThan(0.12 * shot.distance);
+        was = c;
+      }
+    }
 });
 
 test("a bare year is knelt in where something grew, a full one where you were", () => {

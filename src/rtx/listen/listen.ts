@@ -20,7 +20,8 @@ const VIEWS: [View, string][] = [
 
 const $ = (id: string) => document.getElementById(id)!;
 const trouble = (words: string) => ($("trouble").textContent = words);
-const player = new Player();
+/** Made at the first choice, because that's a click. */
+let player: Player | null = null;
 
 for (const set of [recorded, strings, card, null] as (SoundSet | null)[]) {
   const { name, made } = set ?? NONE;
@@ -33,6 +34,7 @@ for (const set of [recorded, strings, card, null] as (SoundSet | null)[]) {
   label.append(input, title, made);
   input.addEventListener("change", () => {
     trouble("");
+    player ??= new Player(new AudioContext());
     player.play(set).catch((e) => {
       console.error(e);
       trouble(`${name} didn't load.`);
@@ -60,7 +62,7 @@ const bed = await grow({
   view: "today",
   calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
   onMove: pressed,
-  onFrame: (heard) => player.frame(heard),
+  onFrame: (heard) => player?.frame(heard),
 });
 if (!bed) trouble("the grass needs a graphics card.");
 else

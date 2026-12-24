@@ -1,11 +1,13 @@
 import type { Rtx, Showing } from ".";
 
 /**
- * The way in. This much is in everybody's download and nothing else is: it
- * waits for a click on the last word of the card's legend, "less ▪▪▪▪▪ more".
+ * The way in: the switch over the card, and the last word of the card's own
+ * legend, "less ▪▪▪▪▪ more". This much is in everybody's download, and nothing else
+ * is until it's switched on.
  */
 export function rtxDoor(
   card: HTMLElement,
+  button: HTMLElement,
   page: {
     /** What the card is showing. */
     showing(): Showing;
@@ -15,22 +17,44 @@ export function rtxDoor(
 ) {
   let rtx: Rtx | null = null;
   let busy = false;
+  const label = (on: boolean) => {
+    button.lastElementChild!.textContent = on ? "ON" : "OFF";
+    button.setAttribute("aria-pressed", String(on));
+  };
 
   /** `hold` leaves the flat one up that long first, in ms. */
   async function on(hold = 0): Promise<void> {
     if (rtx || busy) return;
     busy = true;
+    // sound has to be asked for in the click itself
+    const ctx = new AudioContext();
+    if (!hold) label(true);
     let left = false;
-    const { turnOn } = await import(".");
-    rtx = await turnOn(card, page.showing(), hold, () => {
-      left = true;
-      rtx = null;
-      page.flipped();
-    });
+    try {
+      const { turnOn } = await import(".");
+      rtx = await turnOn(card, page.showing(), {
+        hold,
+        ctx,
+        label,
+        gone() {
+          left = true;
+          rtx = null;
+          page.flipped();
+        },
+      });
+    } catch {
+      // offline, or a new version went up since: the flat one's still there
+    }
     busy = false;
-    if (!left) page.flipped(!rtx);
+    if (left) return;
+    if (!rtx) {
+      label(false);
+      if (ctx.state !== "closed") void ctx.close();
+    }
+    page.flipped(!rtx);
   }
 
+  button.addEventListener("click", () => void (rtx ? rtx.off() : on()));
   card.addEventListener("click", (event) => {
     const more = card
       .querySelector("svg > g > text:last-child")

@@ -207,10 +207,12 @@ function paintCard(): void {
   rtx?.painted();
 }
 
-/** Off unless somebody finds it: see docs/rtx.md. */
+/** Real grass, off until somebody switches it on: see docs/rtx.md. */
+const rtxBtn = document.getElementById("quilt-rtx");
 const rtx =
   graphEl &&
-  rtxDoor(graphEl, {
+  rtxBtn &&
+  rtxDoor(graphEl, rtxBtn, {
     showing() {
       const { theme, color, bg } = lookRenderOptions();
       return {

@@ -1,15 +1,16 @@
 import { bestWeek, makeBed, type BedDay } from "../bed";
 import {
-  ground,
   look,
   patchBox,
   pick,
   project,
+  projectSky,
   Rail,
   reach,
   shotAt,
   somewhere,
   SWITCH,
+  turned,
   type Camera,
   type Place,
 } from "../place/camera";
@@ -76,8 +77,21 @@ export const start: StartBed = (setup) => {
     const h = height();
     return { x: at.x / h, y: at.y / h, size: at.size / h };
   };
-  const lookNow = (aspect = width() / height()): Camera =>
-    look(shotAt(rail.height, rail.week, place(aspect)), aspect);
+  /** How far you've dragged yourself round, and how far it's got. */
+  const round = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 };
+  const lookNow = (aspect = width() / height()): Camera => {
+    const where = place(aspect);
+    // the flat graph has only the one side
+    const k = Math.min(1, rail.height);
+    return look(
+      turned(
+        shotAt(rail.height, rail.week, where),
+        { yaw: round.yaw * k, pitch: round.pitch * k },
+        where,
+      ),
+      aspect,
+    );
+  };
 
   const quality = qualityFrom(debug);
   const pace = new Pace(
@@ -220,6 +234,16 @@ export const start: StartBed = (setup) => {
     return busy;
   };
 
+  /** Eases the way you're facing. Says whether it's still turning. */
+  const wheel = (dt: number): boolean => {
+    const [y, p] = [round.toYaw - round.yaw, round.toPitch - round.pitch];
+    if (Math.abs(y) + Math.abs(p) < 1e-4) return false;
+    const k = calm || still !== null ? 1 : 1 - Math.exp(-dt * 11);
+    round.yaw += y * k;
+    round.pitch += p * k;
+    return true;
+  };
+
   const heard = (dt: number): Heard => {
     // what the lens is on, and as far again to either side of it
     const [x, , z] = camera.target;
@@ -291,7 +315,7 @@ export const start: StartBed = (setup) => {
         Math.max(risen, rail.height, (falling - SWITCH.on) / 1.5),
       );
     }
-    if (settle(real) || rail.moving) stale = true;
+    if (settle(real) || rail.moving || wheel(real)) stale = true;
     camera = lookNow();
     if (resized) [canvas.width, canvas.height] = [w, h];
     const dt = still === null ? Math.min(real, 1 / 20) : 0;
@@ -365,6 +389,9 @@ export const start: StartBed = (setup) => {
 
   // ---- hands ----
 
+  // A mouse going over the grass is a hand in it. Held down it looks round, and
+  // the wheel goes in and out. One finger is a hand, two do the rest.
+
   const off = new AbortController();
   const on = <K extends keyof HTMLElementEventMap>(
     name: K,
@@ -372,8 +399,11 @@ export const start: StartBed = (setup) => {
     passive = true,
   ) => canvas.addEventListener(name, what, { signal: off.signal, passive });
   const fingers = new Map<number, [number, number]>();
-  let held: { x: number; hour: number } | null = null;
+  let sun: { x: number; hour: number } | null = null;
   let down = { at: 0, x: 0, y: 0 };
+  let dragging = false;
+  /** On its way back to the flat graph, so nobody's steering. */
+  let leaving = false;
   /** A tapped day stays up long enough to read. */
   let lingering = 0;
 
@@ -397,23 +427,63 @@ export const start: StartBed = (setup) => {
     );
     show((at && byPatch.get(at[0] * 7 + at[1])) ?? null, e.offsetX, e.offsetY);
   };
+  /** Off the grass, and moving something bigger. */
+  const steer = () => {
+    hand.on = false;
+    show(null, 0, 0);
+    wake();
+    if (dragging) return;
+    dragging = true;
+    canvas.style.cursor = "grabbing";
+    setup.onSteer?.();
+  };
+  const goRound = (x: number, y: number) => {
+    if (leaving) return;
+    round.toYaw -= (x / width()) * Math.PI * 1.2;
+    // no further than the camera can follow, or it would be slow to come back
+    const from = camera.elevation - round.pitch;
+    round.toPitch = Math.min(
+      1.36 - from,
+      Math.max(-0.12 - from, round.toPitch + (y / height()) * 1.7),
+    );
+  };
+  /** In towards what's under the pointer, `by` heights. */
+  const goIn = (by: number, along = 0) => {
+    if (leaving) return;
+    const left = 2 - rail.reached;
+    const there =
+      by > 0 && under && left > 0.01
+        ? (under.week - rail.heading) * Math.min(1, by / left)
+        : 0;
+    rail.slide(by, along + there);
+    wake();
+  };
+  /** The sun itself, not the sky it's in. */
+  const onSun = (x: number, y: number): boolean => {
+    const { at } = lightAt(hour, { aspect: width() / height() });
+    const [u, v, deep] = projectSky(camera, at);
+    return (
+      deep > 0 &&
+      Math.hypot(u * width() - x, v * height() - y) < height() * 0.07 &&
+      !pick(camera, x / width(), y / height(), place(width() / height()))
+    );
+  };
+
+  canvas.style.cursor = "grab";
   on("pointerdown", (e) => {
     down = { at: performance.now(), x: e.offsetX, y: e.offsetY };
     fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    // take hold of the sky and it's the sun you're holding. down in the grass
-    // there's grass in front of a lot of the sky, and that's what you'd touch
-    const [u, v] = [e.offsetX / width(), e.offsetY / height()];
-    if (
-      !ground(camera, 0.5, v) &&
-      !pick(camera, u, v, place(width() / height()))
-    )
-      held = { x: e.offsetX, hour };
+    if (onSun(e.offsetX, e.offsetY)) sun = { x: e.offsetX, hour };
     canvas.setPointerCapture(e.pointerId);
-    if (!held && fingers.size < 2) feel(e);
+    if (e.pointerType !== "mouse" && !sun && fingers.size < 2) feel(e);
   });
   const lift = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
-    if (!fingers.size) held = null;
+    if (!fingers.size) {
+      sun = null;
+      dragging = false;
+      canvas.style.cursor = "grab";
+    }
     if (e.pointerType === "mouse" && e.type === "pointerup") return;
     hand.on = false;
     const tap =
@@ -429,20 +499,51 @@ export const start: StartBed = (setup) => {
   on("pointerleave", lift);
   on("pointermove", (e) => {
     const was = fingers.get(e.pointerId);
-    if (was) fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    // two fingers move you; one is a hand in the grass
-    if (was && fingers.size > 1) {
-      hand.on = false;
-      held = null;
-      rail.slide((was[1] - e.offsetY) / 420, (was[0] - e.offsetX) / 26);
-      wake();
-    } else if (held) {
-      const to = held.hour + ((e.offsetX - held.x) / width()) * 14;
+    if (!was) return feel(e);
+    const [x, y] = [e.offsetX, e.offsetY];
+    if (sun) {
+      const to = sun.hour + ((x - sun.x) / width()) * 14;
       hour = ((to % 24) + 24) % 24;
       wake();
       setup.onHour?.(hour);
+    } else if (fingers.size > 1) {
+      const [other] = [...fingers].filter(([id]) => id !== e.pointerId);
+      const [a, b] = other[1];
+      steer();
+      goRound((x - was[0]) / 2, (y - was[1]) / 2);
+      const wide =
+        Math.hypot(x - a, y - b) - Math.hypot(was[0] - a, was[1] - b);
+      goIn((wide / height()) * 2.2);
+    } else if (e.pointerType === "mouse") {
+      if (!dragging && Math.hypot(x - down.x, y - down.y) < 4) return;
+      steer();
+      goRound(x - was[0], y - was[1]);
     } else feel(e);
+    fingers.set(e.pointerId, [x, y]);
   });
+  let wheeled = -1e9;
+  let through = false;
+  on(
+    "wheel",
+    (e) => {
+      const unit = e.deltaMode === 1 ? 18 : 1;
+      const by = (e.deltaY * unit) / (e.ctrlKey ? -120 : 900);
+      const along = (e.deltaX * unit) / 45;
+      // All the way in or all the way out, the page gets to scroll again, but
+      // not with what's left of the swipe that got you there.
+      if (e.timeStamp - wheeled > 160) {
+        const end = by > 0 ? rail.reached > 1.999 : rail.reached < 1.001;
+        through = end && !e.ctrlKey && Math.abs(e.deltaY) > Math.abs(e.deltaX);
+      }
+      wheeled = e.timeStamp;
+      if (through) return;
+      e.preventDefault();
+      setup.onSteer?.();
+      goIn(by, along);
+    },
+    false,
+  );
+
   // ---- pictures ----
 
   const develop = async (w: number, h: number, c?: Camera) => {
@@ -472,6 +573,7 @@ export const start: StartBed = (setup) => {
     },
     go(view, week) {
       show(null, 0, 0);
+      round.toYaw = round.toPitch = 0;
       // from today it's down into your best week, from anywhere else into the
       // nearest one with grass in it
       if (view === "in")
@@ -485,6 +587,7 @@ export const start: StartBed = (setup) => {
       wake();
     },
     async close() {
+      leaving = true;
       show(null, 0, 0);
       hand.on = false;
       rail.close();

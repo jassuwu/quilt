@@ -71,6 +71,8 @@ export interface BedSetup {
   onTouch?(distance: number): void;
   /** The camera is heading for this view and standing at this week. */
   onMove?(view: View, week: number): void;
+  /** Somebody's started looking round, or gone in or out. */
+  onSteer?(): void;
   /** The sun was dragged. */
   onHour?(hour: number): void;
   onFrame?(heard: Heard): void;

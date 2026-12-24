@@ -57,52 +57,74 @@
   width: 100%;
   height: 100%;
   /* a finger going up or down scrolls the page, going across it's a hand */
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 .rtx-stage canvas + canvas {
   opacity: 0;
 }
 
-.rtx-switch,
-.rtx-views button {
+#quilt-rtx[aria-pressed="true"] {
+  color: var(--color-text);
+}
+#quilt-rtx[aria-pressed="true"] b {
+  color: var(--color-accent);
+}
+
+.rtx-bar {
+  position: absolute;
+  right: max(1.25rem, calc(0px - var(--left)));
+  bottom: 0.9rem;
+  left: max(1.25rem, calc(0px - var(--left)));
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  /* what isn't a button is still grass */
+  pointer-events: none;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rtx-views {
+  display: flex;
+  gap: 0.4rem;
+}
+.rtx-views button,
+.rtx-sound {
+  pointer-events: auto;
   cursor: pointer;
   border: 1px solid var(--color-seam);
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--color-surface) 82%, transparent);
   padding: 0.3rem 0.65rem;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-.rtx-switch {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 0.5rem);
-  z-index: 2;
-  background: var(--color-surface);
-  font-weight: 600;
-}
-.rtx-switch b {
-  display: inline-block;
-  width: 1.9rem;
-  font-weight: 600;
-  text-align: right;
-}
-.rtx-switch[aria-pressed="true"] {
-  color: var(--color-text);
-}
-.rtx-switch[aria-pressed="true"] b {
-  color: var(--color-accent);
-}
-.rtx-views {
-  position: absolute;
-  bottom: 0.9rem;
-  left: max(1.25rem, calc(0px - var(--left)));
-  display: flex;
-  gap: 0.4rem;
+  white-space: nowrap;
 }
 .rtx-views button[aria-pressed="true"] {
   color: var(--color-text);
+}
+.rtx-hint {
+  opacity: 1;
+  transition: opacity 0.4s;
+  color: var(--color-text);
+  text-shadow: 0 0 6px #000;
+}
+.rtx-hint[data-done] {
+  opacity: 0;
+}
+.rtx-sound {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+.rtx-sound select {
+  cursor: pointer;
+  background: transparent;
+  color: var(--color-text);
+}
+.rtx-sound option {
+  background: var(--color-surface);
+}
+.rtx-sound[data-waits] span {
+  color: var(--color-accent);
 }
 .rtx-day {
   position: absolute;
@@ -118,14 +140,18 @@
   white-space: nowrap;
 }
 
+/* Fingers have no wheel. */
+@media (hover: none), (max-width: 40rem) {
+  .rtx-hint {
+    display: none;
+  }
+}
 @media (max-width: 40rem) {
-  .rtx-switch {
-    bottom: calc(100% + 0.75rem);
-    padding: 0 0.5rem;
+  .rtx-bar {
     font-size: 0.75rem;
   }
-  .rtx-switch b {
-    width: 1.6rem;
+  .rtx-sound:not([data-waits]) span {
+    display: none;
   }
 }
 

@@ -1,6 +1,8 @@
 import type { AccountContributions } from "../lib/types";
 import { grow } from "./live";
 import css from "./rtx.css?inline";
+import { Player } from "./sound/player";
+import type { SoundSet } from "./sound/set";
 import type { BedSetup, LiveBed, Tint, View } from "./view";
 
 /** What the flat card shows, in the terms the grass needs. */
@@ -21,6 +23,15 @@ const VIEWS: [View, string][] = [
   ["in", "close up"],
 ];
 
+/** Only the one that's playing gets loaded. The first is what you get. */
+const SOUNDS: Record<string, (() => Promise<{ set: SoundSet }>) | null> = {
+  recorded: () => import("./sound/recorded"),
+  strings: () => import("./sound/strings"),
+  "graphics card": () => import("./sound/card"),
+  off: null,
+};
+const SOUND_KEY = "quilt-rtx-sound";
+
 const make = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -39,9 +50,20 @@ const make = <K extends keyof HTMLElementTagNameMap>(
 export async function turnOn(
   card: HTMLElement,
   first: Showing,
-  hold: number,
-  /** It's off again, and the page is as it was. */
-  gone: () => void,
+  {
+    hold,
+    ctx,
+    label,
+    gone,
+  }: {
+    /** How long to leave the flat one up first, in ms. */
+    hold: number;
+    ctx: AudioContext;
+    /** What the switch says. */
+    label(on: boolean): void;
+    /** It's off again, and the page is as it was. */
+    gone(): void;
+  },
 ): Promise<Rtx | null> {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!document.getElementById("rtx-css"))
@@ -54,14 +76,10 @@ export async function turnOn(
 
   const room = make("div", "rtx-room");
   const stage = make("div", "rtx-stage", room);
-  const button = make("button", "rtx-switch", room);
-  button.type = "button";
-  const label = (on: boolean) => {
-    button.innerHTML = `RTX <b>${on ? "ON" : "OFF"}</b>`;
-    button.setAttribute("aria-pressed", String(on));
-  };
-  label(false);
-  const views = make("div", "rtx-views", stage);
+  const bar = make("div", "rtx-bar", stage);
+  const views = make("div", "rtx-views", bar);
+  const hint = make("p", "rtx-hint", bar);
+  hint.textContent = "drag to look around, scroll to go in";
   const day = make("div", "rtx-day", stage);
   day.hidden = true;
   const scrolled = card.scrollLeft;
@@ -119,7 +137,7 @@ export async function turnOn(
     const mine = ++planting;
     const old = live;
     const canvas = make("canvas", "", undefined);
-    (old ? views : stage.firstChild!).before(canvas);
+    (old ? bar : stage.firstChild!).before(canvas);
     const setup: BedSetup = {
       canvas,
       accounts: next.sources,
@@ -139,6 +157,8 @@ export async function turnOn(
         day.style.translate = `${Math.round(left)}px ${Math.round(Math.max(8, y - h - 22))}px`;
       },
       onHour: (h) => (hour = h),
+      onSteer: () => (hint.dataset.done = ""),
+      onFrame: (heard) => player.frame(heard),
       onMove: pressed,
       onGone: () => void off(),
     };
@@ -170,6 +190,49 @@ export async function turnOn(
   }
   pressed("today");
 
+  // ---- sound ----
+
+  const choice = make("label", "rtx-sound", bar);
+  const words = make("span", "", choice);
+  const sounds = make("select", "", choice);
+  sounds.setAttribute("aria-label", "sound");
+  for (const name of Object.keys(SOUNDS)) sounds.add(new Option(name, name));
+  const waits = (yes: boolean) => {
+    const on = yes && sounds.value !== "off";
+    words.textContent = on ? "click for sound" : "sound";
+    choice.toggleAttribute("data-waits", on);
+  };
+  waits(false);
+  let waiting = false;
+  const player = new Player(ctx, (yes) => waits((waiting = yes)));
+  const hear = async () => {
+    const load = SOUNDS[sounds.value];
+    waits(waiting);
+    try {
+      await player.play(load ? (await load()).set : null);
+    } catch (e) {
+      console.warn("quilt: no sound.", e);
+    }
+  };
+  try {
+    const last = localStorage.getItem(SOUND_KEY);
+    if (last && last in SOUNDS) sounds.value = last;
+  } catch {
+    // private windows can say no to that
+  }
+  sounds.addEventListener("change", () => {
+    try {
+      localStorage.setItem(SOUND_KEY, sounds.value);
+    } catch {
+      // it'll be the first one again next time
+    }
+    void hear();
+  });
+  const watched = new IntersectionObserver(([e]) =>
+    player.away(!e.isIntersecting),
+  );
+  watched.observe(stage);
+
   // ---- off ----
 
   const quit = new AbortController();
@@ -177,6 +240,8 @@ export async function turnOn(
   const clear = () => {
     quit.abort();
     resized.disconnect();
+    watched.disconnect();
+    player.close();
     live?.destroy();
     live = null;
     const x = card.scrollLeft;
@@ -190,6 +255,7 @@ export async function turnOn(
     leaving = true;
     planting++;
     label(false);
+    player.away(true);
     day.hidden = true;
     delete room.dataset.open;
     await live?.close();
@@ -197,7 +263,6 @@ export async function turnOn(
     clear();
     gone();
   }
-  button.addEventListener("click", () => void off());
   addEventListener("keydown", (e) => e.key === "Escape" && void off(), {
     signal: quit.signal,
   });
@@ -211,6 +276,7 @@ export async function turnOn(
     return null;
   }
   label(true);
+  void hear();
   room.dataset.lit = room.dataset.open = "";
   // The part of it that would be under the fold comes up.
   const { top } = room.getBoundingClientRect();

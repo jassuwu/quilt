@@ -64,7 +64,18 @@ import Layout from "../layouts/Layout.astro";
       -->
       <div class="flex flex-col gap-3">
         <!-- role=status: hearing the merged numbers IS the "done" signal -->
-        <p id="quilt-stats" role="status" class="text-sm text-muted"></p>
+        <div class="flex items-end justify-between gap-4">
+          <p id="quilt-stats" role="status" class="text-sm text-muted"></p>
+          <!-- docs/rtx.md. nothing behind it loads until it's on -->
+          <button
+            id="quilt-rtx"
+            type="button"
+            aria-pressed="false"
+            class="shrink-0 cursor-pointer rounded-lg border border-seam bg-surface px-2.5 py-1 text-sm font-semibold text-muted transition hover:text-text"
+          >
+            RTX <b class="inline-block w-8 text-right">OFF</b>
+          </button>
+        </div>
 
         <div
           id="quilt-graph"

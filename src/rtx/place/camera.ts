@@ -457,6 +457,52 @@ export function shotAt(height: number, week: number, place: Place): Shot {
     : between(today(week, place), inside(week, place), h - 1);
 }
 
+/** How far somebody has walked round a shot, in radians. */
+export interface Turn {
+  yaw: number;
+  pitch: number;
+}
+
+/** The highest you can climb while looking round. */
+const STEEP = 78 * DEG;
+/** And the lowest, unless the shot itself is lower. */
+const LOW = 2.5 * DEG;
+
+/**
+ * The same shot from further round. It goes round whatever the lens is on, and
+ * steps over the grass instead of through it.
+ */
+export function turned(shot: Shot, { yaw, pitch }: Turn, place: Place): Shot {
+  if (!yaw && !pitch) return shot;
+  const azimuth = shot.azimuth + yaw;
+  const least = Math.min(shot.elevation, LOW);
+  const elevation = clamp(shot.elevation + pitch, least, STEEP);
+  const back = behind(azimuth, elevation);
+  const [x, , z] = shot.target.map((v, i) => v + back[i] * shot.distance);
+  // Between the middles of the four patches it's over, so it never steps.
+  const [w, d] = [Math.floor(x - 0.5), Math.floor(z - 0.5)];
+  const [u, v] = [x - 0.5 - w, z - 0.5 - d];
+  const stands = (i: number, j: number) =>
+    i < 0 || j < 0 || i >= place.weeks || j > 6
+      ? 0
+      : (place.tall?.(i, j) ?? 0) * shot.grow;
+  const over = mix(
+    mix(stands(w, d), stands(w + 1, d), u),
+    mix(stands(w, d + 1), stands(w + 1, d + 1), u),
+    v,
+  );
+  // The shot it started from was looked at, so it's allowed what it had there.
+  const away = smooth(Math.hypot(yaw, pitch) / 0.35);
+  const clear = Math.asin(
+    clamp((over + 0.12 - shot.target[1]) / shot.distance, -1, 0.98),
+  );
+  return {
+    ...shot,
+    azimuth,
+    elevation: mix(elevation, Math.max(elevation, clear), away),
+  };
+}
+
 export function look(shot: Shot, aspect: number): Camera {
   const { azimuth, elevation, target, distance } = shot;
   const back = behind(azimuth, elevation);
@@ -651,12 +697,10 @@ export const blurAt = (c: Camera, distance: number): number =>
 const TRAVEL = 3.4;
 /** Out of the flat graph and back into it: a switch, not a journey. */
 export const SWITCH = { on: 1.7, off: 0.8 };
-const REST = 0.45;
 
 /**
  * The two things there are to move: how high you are and which week you're at.
- * Scrolling slides along; let go between two shots and it settles on the
- * nearer one.
+ * Scrolling slides along, and it stays where you leave it.
  */
 export class Rail {
   height: number;
@@ -671,7 +715,6 @@ export class Rail {
     /** It's a switch: most of the way there at once, and then it settles. */
     quick: boolean;
   } | null = null;
-  private idle = 9;
 
   /** `calm` cuts from one place to the next instead of travelling. */
   constructor(
@@ -730,11 +773,16 @@ export class Rail {
     };
   }
 
-  /** A nudge from a wheel or a finger, in heights and weeks. */
+  /** Where a wheel or a finger has got to with it. */
+  get reached(): number {
+    return this.aimHeight;
+  }
+
+  /** A nudge from a wheel or a finger, in heights and weeks. It stays there. */
   slide(height: number, week: number): void {
     this.trip = null;
-    this.idle = 0;
-    this.aimHeight = clamp(this.aimHeight + height, 0, 2);
+    // the flat graph is only for coming and going
+    this.aimHeight = clamp(this.aimHeight + height, 1, 2);
     this.aimWeek = clamp(this.aimWeek + week, 0, this.weeks - 1);
   }
 
@@ -747,13 +795,6 @@ export class Rail {
       this.week = mix(trip.week, this.aimWeek, k);
       if (trip.t >= 1) this.trip = null;
       return;
-    }
-    this.idle += dt;
-    if (this.idle > REST) {
-      const near = Math.round(this.aimHeight);
-      this.aimHeight = this.calm
-        ? near
-        : near + (this.aimHeight - near) * Math.exp(-dt * 5);
     }
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 6);
     this.height = mix(this.height, this.aimHeight, k);
