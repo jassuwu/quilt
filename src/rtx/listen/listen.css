@@ -1,0 +1,118 @@
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/600.css";
+
+:root {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #161b22;
+  --seam: #21262d;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --accent: #39d353;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  background: var(--bg);
+  height: 100dvh;
+  min-height: 34rem;
+  color: var(--text);
+  font:
+    400 0.875rem/1.4 Inter,
+    system-ui,
+    sans-serif;
+}
+p {
+  margin: 0;
+}
+
+#sets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  width: 100%;
+  max-width: 72rem;
+}
+#sets p {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+#sets label {
+  cursor: pointer;
+  border: 1px solid var(--seam);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 0.6rem 0.75rem;
+  color: var(--muted);
+}
+#sets b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+#sets input {
+  position: absolute;
+  opacity: 0;
+}
+#sets label:has(:checked) {
+  border-color: var(--accent);
+}
+#sets label:has(:checked) b {
+  color: var(--accent);
+}
+#sets label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#views {
+  display: flex;
+  position: absolute;
+  bottom: 0.9rem;
+  left: 1.25rem;
+  z-index: 1;
+  gap: 0.4rem;
+}
+#views button {
+  cursor: pointer;
+  border: 1px solid var(--seam);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  padding: 0.3rem 0.65rem;
+  color: var(--muted);
+  font: inherit;
+}
+#views button[aria-pressed="true"] {
+  color: var(--text);
+}
+#trouble {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 48rem) {
+  #sets {
+    grid-template-columns: 1fr 1fr;
+  }
+}

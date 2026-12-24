@@ -34,6 +34,8 @@ as it was.
 ## Sound
 
 Not chosen yet, so the grass is silent on the site. `src/rtx/sound/` has three sets that
-share one interface (`set.ts`), and `src/rtx/listen/` is a page for choosing between them,
-built by itself (`bun run listen`) so the site doesn't know it exists. When one's chosen,
-the other two and the page go.
+share one interface (`set.ts`) and a player for one at a time (`player.ts`).
+`src/rtx/listen/` is a page for choosing between them. `bun run listen` serves it, and
+`vite build src/rtx/listen` builds it. It's not part of the site's own build, because
+sharing files with it would change what everybody downloads. When one's chosen, the other
+two and the page go.
