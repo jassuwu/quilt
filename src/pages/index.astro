@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import RtxSwitch from "../rtx/Switch.astro";
 ---
 
 <Layout>
@@ -64,7 +65,11 @@ import Layout from "../layouts/Layout.astro";
       -->
       <div class="flex flex-col gap-3">
         <!-- role=status: hearing the merged numbers IS the "done" signal -->
-        <p id="quilt-stats" role="status" class="text-sm text-muted"></p>
+        <div class="flex items-end justify-between gap-4">
+          <p id="quilt-stats" role="status" class="text-sm text-muted"></p>
+          <!-- docs/rtx.md. nothing behind it loads until it's on -->
+          <RtxSwitch />
+        </div>
 
         <div
           id="quilt-graph"

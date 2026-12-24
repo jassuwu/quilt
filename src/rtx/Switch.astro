@@ -1,0 +1,79 @@
+---
+// The label off the pictures the joke is from, drawn here. door.ts flips it.
+---
+
+<button id="quilt-rtx" type="button" aria-pressed="false" aria-label="RTX">
+  <svg viewBox="0 0 68 40" width="61.2" height="36" aria-hidden="true">
+    <defs>
+      <linearGradient id="rtx-dark">
+        <stop stop-color="#21262d"></stop>
+        <stop offset="1" stop-color="#363c45"></stop>
+      </linearGradient>
+      <linearGradient id="rtx-green">
+        <stop stop-color="#6aa800"></stop>
+        <stop offset="1" stop-color="#82cb00"></stop>
+      </linearGradient>
+    </defs>
+    <g transform="translate(8.5) skewX(-12)">
+      <rect width="59.5" height="40" fill="url(#rtx-dark)"></rect>
+      <rect class="green" width="59.5" height="40" fill="url(#rtx-green)"
+      ></rect>
+    </g>
+    <g fill="none" stroke="#fff">
+      <path
+        stroke-width="1.25"
+        d="M22 16.4V6.6h4a2.8 2.8 0 0 1 0 5.6h-4m4 0 3 4.2M30.7 6.6h7.6m-3.8 0v9.8M40 6l6.6 10.4M46.6 6 40 16.4"
+      ></path>
+      <g class="off" stroke-width="2.7" transform="translate(-1.2)">
+        <rect x="18.9" y="21.35" width="7.4" height="11.3" rx="3.5"></rect>
+        <path
+          d="M31.4 34V21.35H39M31.4 27.4h6.6M42.5 34V21.35h7.6M42.5 27.4h6.6"
+        ></path>
+      </g>
+      <g class="on" stroke-width="2.7" transform="translate(-1)">
+        <rect x="24" y="21.35" width="7.4" height="11.3" rx="3.5"></rect>
+        <path
+          fill="#fff"
+          stroke="none"
+          d="M35.2 34V20h2.7l4.9 8.7V20h2.6v14h-2.6L37.8 25.2V34z"></path>
+      </g>
+    </g>
+  </svg>
+</button>
+
+<style>
+  button {
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .green {
+    transform: scaleX(0.055);
+    transform-box: fill-box;
+    transform-origin: right;
+    transition: transform 0.25s cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  .off,
+  .on {
+    transition: opacity 0.12s 0.06s;
+  }
+  .on,
+  [aria-pressed="true"] .off {
+    opacity: 0;
+  }
+  [aria-pressed="true"] .on {
+    opacity: 1;
+  }
+  [aria-pressed="true"] .green {
+    transform: none;
+  }
+  button:hover svg {
+    filter: brightness(1.15);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .green,
+    .off,
+    .on {
+      transition: none;
+    }
+  }
+</style>

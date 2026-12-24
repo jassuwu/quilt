@@ -35,3 +35,6 @@ remotion/out/
 
 # generated SFX (regenerate: cd remotion && bun run sfx)
 remotion/public/sfx/
+
+# saved calendars, prototypes and recordings: never in the repo
+.scratch/
