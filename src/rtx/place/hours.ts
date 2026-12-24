@@ -27,6 +27,8 @@ export type Rgb = [number, number, number];
 
 /** When you arrive: a little before sunset. */
 export const HOUR = 18.67;
+/** The other one there's a button for: the moon's up and it isn't pitch dark. */
+export const NIGHT = 23;
 /** When the sun is on the horizon. */
 export const SUNRISE = 5.9;
 export const SUNSET = 19.6;

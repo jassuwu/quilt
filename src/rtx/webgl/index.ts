@@ -169,6 +169,13 @@ export const start: StartBed = (setup) => {
     wake();
   };
 
+  const away = () => {
+    const { eye } = camera;
+    return Math.hypot(eye[0] - hand.x, eye[1], eye[2] - hand.z);
+  };
+  /** A hand's width where it is, in patches. */
+  const palm = () => away() * camera.tanY * 2 * PALM;
+
   /** Moves the grass on, under the hand if there is one. */
   const press = (dt: number) => {
     const moving = performance.now() - touched < 120;
@@ -176,16 +183,11 @@ export const start: StartBed = (setup) => {
     hand.weight +=
       ((moving ? 1 : resting) - hand.weight) *
       (1 - Math.exp(-dt * (moving ? 14 : 2)));
-    const { eye, tanY } = camera;
-    const away = Math.hypot(eye[0] - hand.x, eye[1], eye[2] - hand.z);
     const held: Hand | null = hand.on
       ? {
           from: [hand.wasX, hand.wasZ],
           to: [hand.x, hand.z],
-          radius: Math.min(
-            PALMS[1],
-            Math.max(PALMS[0], away * tanY * 2 * PALM),
-          ),
+          radius: Math.min(PALMS[1], Math.max(PALMS[0], palm())),
           weight: hand.weight,
           heads: calm ? 0 : heads(Math.floor(hand.x), Math.floor(hand.z)),
         }
@@ -260,6 +262,8 @@ export const start: StartBed = (setup) => {
     const day = byPatch.get(Math.floor(hand.x) * 7 + Math.floor(hand.z));
     const most = day ? day.split.indexOf(Math.max(...day.split)) : 0;
     const [u] = project(camera, [hand.x, 0, hand.z]);
+    const inBed = hand.x >= 0 && hand.x < weeks && hand.z >= 0 && hand.z < 7;
+    const grown = day && day.growth > 0;
     return {
       dt,
       hour,
@@ -268,12 +272,14 @@ export const start: StartBed = (setup) => {
       altitude: Math.min(1, Math.max(0, (camera.eye[1] - 0.8) / 14)),
       hand: hand.on
         ? {
-            speed: Math.hypot(hand.vx, hand.vz),
+            speed: Math.hypot(hand.vx, hand.vz) / palm(),
+            on: grown ? "grass" : inBed ? "soil" : "stubble",
+            near: Math.min(1, camera.focus / away()),
             pan: Math.max(-1, Math.min(1, u * 2 - 1)),
             week: hand.x,
             weekday: hand.z,
             height: Math.min(1, tall(Math.floor(hand.x), Math.floor(hand.z))),
-            density: day && day.growth > 0 ? 0.35 + 0.65 * day.growth : 0,
+            density: grown ? 0.35 + 0.65 * day.growth : 0,
             stiffness: KINDS[Math.max(0, most) % KINDS.length].stiff,
           }
         : null,

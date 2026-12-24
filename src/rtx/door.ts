@@ -36,6 +36,7 @@ export function rtxDoor(
         hold,
         ctx,
         label,
+        changed: () => page.flipped(),
         gone() {
           left = true;
           rtx = null;
@@ -70,8 +71,9 @@ export function rtxDoor(
   });
 
   return {
+    /** What the address says while it's on. */
     get lit() {
-      return !!rtx;
+      return rtx?.word ?? null;
     },
     on,
     /** The card was painted again. */

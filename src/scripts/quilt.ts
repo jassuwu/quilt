@@ -331,7 +331,7 @@ function updateUrl(): void {
   };
   set("u", activeUsernames.length ? activeUsernames.join(",") : null);
   set("y", activeYear !== "last" ? String(activeYear) : null);
-  set("rtx", rtx?.lit ? "on" : null);
+  set("rtx", rtx?.lit ?? null);
   // the look rides along, so a shared link reproduces the styled card
   for (const key of ["theme", "color", "bg"]) url.searchParams.delete(key);
   for (const param of lookParams()) {

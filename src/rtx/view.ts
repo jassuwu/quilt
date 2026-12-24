@@ -28,8 +28,12 @@ export interface Heard {
   altitude: number;
   /** Null: nobody's touching it. */
   hand: {
-    /** Patches a second, 0 when still. A brisk stroke is 10 to 30. */
+    /** Its own widths a second, 0 when still. A brisk stroke is 10 to 20. */
     speed: number;
+    /** What it's in. Everything off the bed is dry stubble. */
+    on: "grass" | "soil" | "stubble";
+    /** 1 as near as what you're looking at, and less further off. */
+    near: number;
     /** -1 (left) to 1. */
     pan: number;
     /** Where it is on the bed, in patches: weeks from the oldest, days from Sunday. */

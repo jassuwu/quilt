@@ -13,7 +13,6 @@
     "astro": "astro",
     "icons": "bun run scripts/build-icons.ts",
     "og": "bun run scripts/build-og.ts",
-    "listen": "vite src/rtx/listen",
     "typecheck": "astro check",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",

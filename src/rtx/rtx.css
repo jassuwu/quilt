@@ -111,19 +111,9 @@
   opacity: 0;
 }
 .rtx-sound {
-  display: flex;
-  gap: 0.4rem;
   margin-left: auto;
 }
-.rtx-sound select {
-  cursor: pointer;
-  background: transparent;
-  color: var(--color-text);
-}
-.rtx-sound option {
-  background: var(--color-surface);
-}
-.rtx-sound[data-waits] span {
+.rtx-sound[data-waits] {
   color: var(--color-accent);
 }
 .rtx-day {
@@ -149,9 +139,6 @@
 @media (max-width: 40rem) {
   .rtx-bar {
     font-size: 0.75rem;
-  }
-  .rtx-sound:not([data-waits]) span {
-    display: none;
   }
 }
 

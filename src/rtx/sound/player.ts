@@ -1,16 +1,16 @@
 import type { Heard } from "../view";
-import type { Playing, SoundSet } from "./set";
+import { start, type Playing } from "./grass";
 
-/** Seconds, more or less, for one set to give way to the next. */
+/** Seconds, more or less, to come and go. */
 const FADE = 0.12;
-/** The sets are measured quiet, with room over them. This is how loud they play. */
+/** It's measured quiet, with room over it. This is how loud it plays. */
 const LEVEL = 1.4;
 
-/** Plays one set at a time, or nothing. */
+/** The sound, on or off. */
 export class Player {
   #out: GainNode;
   #on: { playing: Playing; gain: GainNode } | null = null;
-  /** The last choice wins, however long an earlier one takes to load. */
+  /** The last word counts, however long an earlier one takes to load. */
   #turn = 0;
   #off = new AbortController();
   /** Nobody can see the grass, so nobody hears it. */
@@ -60,15 +60,15 @@ export class Player {
     }, 300);
   }
 
-  async play(set: SoundSet | null): Promise<void> {
+  async play(on: boolean): Promise<void> {
     const turn = ++this.#turn;
     const { ctx } = this;
     this.#hush();
-    if (!set) return;
+    if (!on) return;
     const gain = new GainNode(ctx, { gain: 0 });
     gain.connect(this.#out);
     try {
-      const playing = await set.start(ctx, gain);
+      const playing = await start(ctx, gain);
       if (turn === this.#turn) {
         this.#on = { playing, gain };
         gain.gain.setTargetAtTime(1, ctx.currentTime, FADE);
